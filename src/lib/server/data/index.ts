@@ -8,7 +8,9 @@ export type {
   UpdateListingInput,
   CreatePurchaseRequestInput,
   BuyerProfile,
+  VariantStockInput,
 } from './types';
+export { DataConflictError } from './types';
 
 /** ランタイム環境変数（Cloudflare runtime env / フォールバックで import.meta.env）。 */
 export type RuntimeEnv = Record<string, string | undefined> | undefined;

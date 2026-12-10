@@ -3,8 +3,14 @@ import type {
   ListingFilter,
   ListingSort,
   ListingWithSeller,
+  MaterialInquiry,
+  MaterialInquiryInput,
+  Place,
+  PlaceInput,
   PurchaseRequest,
   Seller,
+  SellerAccount,
+  SellerProfileInput,
 } from '@/lib/types';
 
 /** 新規出品の入力（id / postedAt はストア側で採番） */
@@ -29,10 +35,29 @@ export interface BuyerProfile {
   contactEmail: string;
 }
 
+/** メールアドレスの重複など、入力を変えれば解決する衝突。API は 409 とメッセージで返す。 */
+export class DataConflictError extends Error {}
+
+/** パターンごとの在庫更新。 */
+export interface VariantStockInput {
+  variantId: string;
+  stock: number;
+}
+
 /** データ層の共通インターフェース（mock / supabase で実装を切り替え） */
 export interface DataLayer {
   getSellers(): Promise<Seller[]>;
   getSeller(id: string): Promise<Seller | null>;
+  /** 管理画面用の出品者一覧（連絡先つき）。 */
+  getSellerAccounts(): Promise<SellerAccount[]>;
+  /** 管理画面用の出品者1件。出品者ロールでなければ null。 */
+  getSellerAccount(id: string): Promise<SellerAccount | null>;
+  /**
+   * 出品者を追加する（運営用）。contactEmail はログイン用アカウントにも使う。
+   * 既存アカウントがあれば出品者に切り替える。既に出品者か管理者なら DataConflictError。
+   */
+  createSeller(input: SellerProfileInput): Promise<SellerAccount>;
+  updateSeller(id: string, input: SellerProfileInput): Promise<SellerAccount | null>;
 
   getListings(filter?: ListingFilter, sort?: ListingSort): Promise<ListingWithSeller[]>;
   getListing(id: string): Promise<ListingWithSeller | null>;
@@ -45,6 +70,11 @@ export interface DataLayer {
   createListing(input: CreateListingInput): Promise<ListingWithSeller>;
   updateListing(id: string, patch: UpdateListingInput): Promise<ListingWithSeller | null>;
   deleteListing(id: string): Promise<boolean>;
+  /** パターンの在庫だけを更新する（id は維持）。出品本体の在庫合計も揃える。 */
+  updateVariantStocks(
+    listingId: string,
+    stocks: VariantStockInput[]
+  ): Promise<ListingWithSeller | null>;
 
   toggleFavorite(userId: string, listingId: string): Promise<boolean>;
   getFavoriteIds(userId: string): Promise<string[]>;
@@ -54,4 +84,12 @@ export interface DataLayer {
 
   /** 購入者情報フォームの初期値（profiles）。無ければ null。 */
   getBuyerProfile(userId: string): Promise<BuyerProfile | null>;
+
+  /** 管理画面用の全件（非公開を含む）。 */
+  getAllPlaces(): Promise<Place[]>;
+  createPlace(input: PlaceInput): Promise<Place>;
+  updatePlace(id: string, input: PlaceInput): Promise<Place | null>;
+  deletePlace(id: string): Promise<boolean>;
+
+  createMaterialInquiry(input: MaterialInquiryInput): Promise<MaterialInquiry>;
 }

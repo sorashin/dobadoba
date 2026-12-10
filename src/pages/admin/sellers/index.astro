@@ -1,0 +1,88 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
+import { getSession } from '@/lib/server/session';
+import { isAdmin } from '@/lib/permissions';
+
+export const prerender = false;
+
+const data = getData(Astro.locals.runtime?.env);
+const session = await getSession(Astro);
+const user = session.user;
+
+if (!user) {
+  return Astro.redirect('/login?redirect=/admin/sellers');
+}
+
+const admin = isAdmin(user);
+const sellers = admin ? await data.getSellerAccounts() : [];
+const listings = admin ? await data.getAllListings() : [];
+const listingCount = (sellerId: string) => listings.filter((l) => l.sellerId === sellerId).length;
+---
+
+<Base title="事業者管理">
+  <div class="mx-auto max-w-[640px] px-4 py-8 md:px-6">
+    {
+      admin ? (
+        <>
+          <div class="flex items-center justify-between">
+            <h1 class="text-[21px] font-semibold">事業者管理</h1>
+            <a
+              href="/admin/sellers/new"
+              class="inline-flex h-10 items-center rounded-pill bg-primary px-4 text-[14px] font-bold text-ink no-underline transition-colors hover:bg-primary-active"
+            >
+              ＋ 事業者を追加
+            </a>
+          </div>
+          <p class="mb-5 mt-1.5 text-[13px] text-ink-sub">{sellers.length}件の事業者</p>
+
+          {sellers.length === 0 ? (
+            <p class="rounded-card border border-hairline bg-surface p-8 text-center text-[14px] text-ink-sub">
+              まだ事業者が登録されていません。
+            </p>
+          ) : (
+            <div class="flex flex-col gap-3">
+              {sellers.map((s) => (
+                <div class="rounded-card border border-hairline bg-surface p-3 shadow-card">
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-pill text-[12px] font-bold text-white"
+                      style={`background:${s.avatarColor}`}
+                    >
+                      {s.shortLabel}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-[15px] font-semibold">{s.companyName}</span>
+                      <span class="mt-0.5 block truncate text-[12px] text-ink-sub">
+                        {s.locationLabel} ・ 出品 {listingCount(s.id)} 件
+                      </span>
+                      <span class="mt-0.5 block truncate text-[12px] text-ink-faint">
+                        {s.contactEmail || '連絡先未設定'}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="mt-3 flex flex-wrap gap-2 border-t border-hairline pt-3">
+                    <a
+                      href={`/admin/sellers/${s.id}`}
+                      class="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+                    >
+                      編集
+                    </a>
+                    <a
+                      href={`/sell?seller=${s.id}`}
+                      class="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+                    >
+                      この事業者で出品
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <p class="mt-3 text-[14px] text-ink-sub">このページは運営のみ利用できます。</p>
+      )
+    }
+  </div>
+</Base>

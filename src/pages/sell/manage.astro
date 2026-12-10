@@ -3,7 +3,7 @@ import Base from '@/layouts/Base.astro';
 import { getSession } from '@/lib/server/session';
 import { getData } from '@/lib/server/data';
 import { ManageList, type ManageItem } from '@/components/sell/ManageList';
-import { formatPrice, priceUnitLabel } from '@/lib/format';
+import { priceOptionsOf, priceRangeDisplay, variantLabel } from '@/lib/format';
 import { isAdmin } from '@/lib/permissions';
 
 export const prerender = false;
@@ -24,18 +24,23 @@ if (canManage) {
     : await data.getSellerListings(sellerId!, true);
   items = listings.map((l) => {
     const main = l.photos.find((p) => p.isMain) ?? l.photos[0];
+    // 出品者が値付けに使う単位（㎥単価）で表示する。
+    const price = priceRangeDisplay(priceOptionsOf(l), 'volume');
     return {
       id: l.id,
       title: l.title,
       species: l.species,
       isSawn: l.shape === 'sawn',
-      priceLabel: formatPrice(l.price),
-      unitLabel: priceUnitLabel(l.priceUnit),
-      stockLine: l.shape === 'sawn' ? `在庫 ${l.stock} 本` : '一点物',
+      priceLabel: price.priceLabel,
+      unitLabel: price.unitLabel,
+      stockLine: l.shape === 'sawn' ? `在庫 ${l.stock} 枚` : '一点物',
       status: l.status,
       thumb: main?.url ?? '',
       // admin の横断管理では出品者名を併記
       sellerName: admin ? l.seller.companyName : undefined,
+      variants: l.variants
+        .filter((v) => v.id)
+        .map((v) => ({ id: v.id!, label: variantLabel(v), stock: v.stock })),
     };
   });
 }
@@ -55,9 +60,34 @@ if (canManage) {
               ＋ 新規出品
             </a>
           </div>
-          <p class="mb-5 mt-1.5 text-[13px] text-ink-sub">
+          <p class="mt-1.5 text-[13px] text-ink-sub">
             {admin ? `全出品一覧（${items.length}件）` : `${user.name}の出品一覧`}
           </p>
+          <nav class="mb-5 mt-3 flex flex-wrap gap-2" aria-label="管理メニュー">
+            {admin ? (
+              <>
+                <a
+                  href="/admin/sellers"
+                  class="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+                >
+                  事業者管理
+                </a>
+                <a
+                  href="/admin/places"
+                  class="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+                >
+                  地図の場所管理
+                </a>
+              </>
+            ) : (
+              <a
+                href="/sell/profile"
+                class="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+              >
+                事業者情報を編集
+              </a>
+            )}
+          </nav>
           <ManageList items={items} client:load />
         </>
       ) : !user ? (

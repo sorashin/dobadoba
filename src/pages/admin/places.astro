@@ -1,0 +1,38 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
+import { getSession } from '@/lib/server/session';
+import { isAdmin } from '@/lib/permissions';
+import { PlaceManager } from '@/components/admin/PlaceManager';
+
+export const prerender = false;
+
+const data = getData(Astro.locals.runtime?.env);
+const session = await getSession(Astro);
+const user = session.user;
+
+if (!user) {
+  return Astro.redirect('/login?redirect=/admin/places');
+}
+
+const admin = isAdmin(user);
+const places = admin ? await data.getAllPlaces() : [];
+---
+
+<Base title="地図の場所管理">
+  <div class="mx-auto max-w-[640px] px-4 py-8 md:px-6">
+    <h1 class="text-[21px] font-semibold">地図の場所管理</h1>
+    {
+      admin ? (
+        <>
+          <p class="mb-5 mt-1.5 text-[13px] text-ink-sub">
+            地域材が使われている店舗や建物、職人などを一覧の地図に載せられます。
+          </p>
+          <PlaceManager places={places} client:load />
+        </>
+      ) : (
+        <p class="mt-3 text-[14px] text-ink-sub">このページは運営のみ利用できます。</p>
+      )
+    }
+  </div>
+</Base>

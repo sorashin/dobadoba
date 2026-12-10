@@ -11,6 +11,7 @@ import { FavoriteButton } from '@/components/FavoriteButton';
 import { RequestSheet } from '@/components/listing/RequestSheet';
 import { VariantPicker } from '@/components/listing/VariantPicker';
 import { ONERROR_FALLBACK, PLACEHOLDER_IMAGE } from '@/lib/image';
+import { PICKUP_NOTICE, SHIPPING_NOTICE, TIMING_NOTICE } from '@/lib/deliveryNotice';
 
 const data = getData(Astro.locals.runtime?.env);
 const { id } = Astro.params;
@@ -116,17 +117,31 @@ const relatedCards = related.map(toCardView);
 
         {/* --- 出品者カード --- */}
         <div class="mx-4 mt-6 md:mx-0">
-          <div class="flex items-center gap-3.5 rounded-card border border-hairline p-4">
-            <span
-              class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-pill text-[12px] font-bold text-white"
-              style={`background:${listing.seller.avatarColor}`}
-            >
-              {detail.seller.shortLabel}
-            </span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-[16px] font-semibold">{detail.seller.companyName}</span>
-              <span class="text-[13px] text-ink-sub">{detail.seller.locationLabel}の出品者</span>
-            </span>
+          <div class="rounded-card border border-hairline p-4">
+            <div class="flex items-center gap-3.5">
+              <span
+                class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-pill text-[12px] font-bold text-white"
+                style={`background:${listing.seller.avatarColor}`}
+              >
+                {detail.seller.shortLabel}
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <a
+                  href={`/sellers/${listing.seller.id}`}
+                  class="text-[16px] font-semibold text-ink underline-offset-4 hover:underline"
+                >
+                  {detail.seller.companyName}
+                </a>
+                <span class="text-[13px] text-ink-sub">{detail.seller.locationLabel}の出品者</span>
+              </span>
+            </div>
+            {
+              listing.seller.bio && (
+                <p class="m-0 mt-3 whitespace-pre-line text-[14px] leading-relaxed text-ink-sub">
+                  {listing.seller.bio}
+                </p>
+              )
+            }
           </div>
         </div>
 
@@ -139,6 +154,16 @@ const relatedCards = related.map(toCardView);
           <p class="mt-2.5 text-[13px] text-ink-sub">
             {detail.seller.locationLabel} ー 正確な引き渡し場所は取引確定後に共有されます。
           </p>
+        </div>
+
+        {/* --- 受け取り・配送 --- */}
+        <div class="mx-4 mt-6 border-t border-hairline pb-2 pt-5 md:mx-0">
+          <h2 class="mb-2 text-[18px] font-semibold">受け取り・配送</h2>
+          <ul class="m-0 flex list-disc flex-col gap-1 pl-5 text-[14px] leading-relaxed text-ink-sub">
+            <li>{PICKUP_NOTICE}</li>
+            <li>{SHIPPING_NOTICE}</li>
+            <li>{TIMING_NOTICE}</li>
+          </ul>
         </div>
       </div>
 

@@ -1,0 +1,69 @@
+---
+/**
+ * 材木屋さんの Web・SNS へのリンク（アイコン）。
+ * サムネイルやプロフィールなど、いろいろな場所で使う。リンクが 1 つも無ければ何も出さない。
+ */
+import type { Seller } from '@/lib/types';
+
+interface Props {
+  seller: Pick<Seller, 'companyName' | 'websiteUrl' | 'instagramUrl' | 'facebookUrl'>;
+  /** アイコンの大きさ（px） */
+  size?: number;
+  /** アイコンの横にラベルも出す */
+  labels?: boolean;
+  class?: string;
+}
+
+const { seller, size = 26, labels = false, class: className } = Astro.props;
+const links = [
+  { key: 'instagram', label: 'Instagram', url: seller.instagramUrl },
+  { key: 'facebook', label: 'Facebook', url: seller.facebookUrl },
+  { key: 'web', label: 'Web サイト', url: seller.websiteUrl },
+].filter((l): l is { key: string; label: string; url: string } => Boolean(l.url));
+---
+
+{
+  links.length > 0 && (
+    <ul class:list={['seller-links', className]} data-labels={labels ? '' : undefined}>
+      {links.map((l) => (
+        <li>
+          <a
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${seller.companyName}の${l.label}（新しいタブで開きます）`}
+            title={l.label}
+          >
+            <svg
+              width={size}
+              height={size}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              {l.key === 'instagram' && (
+                <>
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4.2" />
+                  <path d="M17.4 6.6v.01" stroke-width="2.6" />
+                </>
+              )}
+              {l.key === 'facebook' && (
+                <>
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <path d="M16 8.2h-1.6a2 2 0 0 0-2 2V21M9.6 13.2h5.8" />
+                </>
+              )}
+              {l.key === 'web' && <path d="M13.5 4H20v6.5M20 4l-9 9M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />}
+            </svg>
+            {labels && <span>{l.label}</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}

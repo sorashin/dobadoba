@@ -34,3 +34,17 @@ export function isAdmin(user: SessionUser | null | undefined): boolean {
 export function canManageListings(user: SessionUser | null | undefined): boolean {
   return user?.role === 'seller' || user?.role === 'admin';
 }
+
+/**
+ * 出品者プロフィールを編集できるか。
+ * - admin: すべての出品者を編集可
+ * - seller: 自分のプロフィールのみ編集可
+ */
+export function canEditSellerProfile(
+  user: SessionUser | null | undefined,
+  sellerId: string,
+): boolean {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  return user.role === 'seller' && user.sellerProfile?.sellerId === sellerId;
+}

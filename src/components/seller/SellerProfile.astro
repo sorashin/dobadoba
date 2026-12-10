@@ -1,0 +1,68 @@
+---
+/**
+ * 材木屋さんのプロフィール。
+ * 事業紹介／地域材への思い／Web・SNS／営業時間／住所 を、決まった順に並べる。
+ * 入力されていない項目は出さない（DB にない内容は足さない）。
+ *
+ * 材木屋さんのページのほか、商品ページなどでも同じ見た目で使えるよう部品にしている。
+ */
+import type { Seller } from '@/lib/types';
+import SellerLinks from './SellerLinks.astro';
+
+interface Props {
+  seller: Seller;
+  /** 見出しの有無と余白を切り替える（compact は商品ページなどの狭い場所向け） */
+  variant?: 'full' | 'compact';
+  class?: string;
+}
+
+const { seller, variant = 'full', class: className } = Astro.props;
+const mapUrl = `https://www.google.com/maps/search/?api=1&query=${seller.lat},${seller.lng}`;
+const hasLinks = Boolean(seller.websiteUrl || seller.instagramUrl || seller.facebookUrl);
+---
+
+<dl class:list={['seller-profile', className]} data-variant={variant}>
+  {
+    seller.bio && (
+      <div class="seller-profile-row">
+        <dt>事業紹介</dt>
+        <dd class="seller-profile-text">{seller.bio}</dd>
+      </div>
+    )
+  }
+  {
+    seller.localWood && (
+      <div class="seller-profile-row">
+        <dt>地域材への思い</dt>
+        <dd class="seller-profile-text seller-profile-quote">{seller.localWood}</dd>
+      </div>
+    )
+  }
+  {
+    hasLinks && (
+      <div class="seller-profile-row">
+        <dt>Web・SNS</dt>
+        <dd>
+          <SellerLinks seller={seller} labels size={22} />
+        </dd>
+      </div>
+    )
+  }
+  {
+    seller.businessHours && (
+      <div class="seller-profile-row">
+        <dt>営業時間</dt>
+        <dd class="seller-profile-text">{seller.businessHours}</dd>
+      </div>
+    )
+  }
+  <div class="seller-profile-row">
+    <dt>住所</dt>
+    <dd>
+      {seller.locationLabel}
+      <a href={mapUrl} target="_blank" rel="noopener noreferrer" class="seller-profile-map">
+        地図で見る
+      </a>
+    </dd>
+  </div>
+</dl>

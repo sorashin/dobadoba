@@ -31,7 +31,7 @@ function str(v: unknown): string {
 
 /**
  * リクエストボディから購入者情報を検証・正規化する。
- * 用途以外は必須。法人は会社名必須、配達希望は配送先（郵便番号・都道府県・市区町村）必須。
+ * 用途以外は必須。法人は会社名必須、配送の相談は配送先（郵便番号・都道府県・市区町村）必須。
  * 不備があれば error（フォーム表示用メッセージ）を返す。
  */
 function parseBuyer(payload: Record<string, unknown>): { info?: BuyerInfo; error?: string } {
@@ -114,7 +114,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     return json({ error: 'too_many_items' }, 400);
   }
 
-  // 購入者情報（用途以外は必須。法人は会社名、配達は配送先が必須）。
+  // 購入者情報（用途以外は必須。法人は会社名、配送の相談は配送先が必須）。
   const buyer = parseBuyer(payload);
   if (!buyer.info) {
     return json({ error: 'invalid_buyer', message: buyer.error }, 400);
@@ -161,13 +161,17 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         ? listing.variants.find((v) => v.id === want.variantId) ?? listing.variants[0]!
         : undefined;
 
-    // 数量: sawn は 1〜在庫（パターン在庫）、irregular は常に1。
+    // 数量: sawn は 1〜在庫（パターン在庫）、irregular は常に1。在庫切れは除外する。
     let qty = want.qty;
     if (listing.shape === 'irregular') {
       qty = 1;
     } else {
       const maxStock = variant ? variant.stock : listing.stock;
-      qty = Math.min(Math.max(1, qty), Math.max(1, maxStock));
+      if (maxStock <= 0) {
+        rejected.push(key);
+        continue;
+      }
+      qty = Math.min(Math.max(1, qty), maxStock);
     }
 
     const estimatedTotal = variant ? estimateVariantTotal(variant, qty) : estimateTotal(listing, qty);

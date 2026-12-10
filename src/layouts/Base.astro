@@ -12,9 +12,14 @@ interface Props {
   description?: string;
   /** ヘッダーを表示するか（既定 true） */
   header?: boolean;
+  /**
+   * トップ（LP）用のヘッダーにする。背景を完全に透明にしてページの上に重ね、
+   * カートと「出品する」のボタンを出さない（カートは右下の軽トラから開く）。
+   */
+  landing?: boolean;
 }
 
-const { title, description, header = true } = Astro.props;
+const { title, description, header = true, landing = false } = Astro.props;
 const session = await getSession(Astro);
 const user = session.user;
 
@@ -56,25 +61,35 @@ const desc =
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <slot name="head" />
   </head>
   <body>
     {
       header && (
-        <header class="sticky top-0 z-30 border-b border-hairline bg-surface/95 backdrop-blur">
+        <header
+          class={
+            landing
+              ? 'absolute inset-x-0 top-0 z-30 bg-transparent'
+              : 'sticky top-0 z-30 border-b border-hairline bg-surface/95 backdrop-blur'
+          }
+        >
           <div class="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 md:px-6">
-            <a href="/" class="flex items-center no-underline" aria-label={SITE_NAME}>
-              <img
-                src="/images/dobadoba_logo_h.svg"
-                alt={SITE_NAME}
-                width="1268"
-                height="223"
-                class="h-8 w-auto md:h-9"
-                decoding="async"
-              />
-            </a>
+            {/* トップでは Hero の中央に大きなロゴがあるので、ここには出さない */}
+            {!landing && (
+              <a href="/" class="flex items-center no-underline" aria-label={SITE_NAME}>
+                <img
+                  src="/images/dobadoba_logo_h.svg"
+                  alt={SITE_NAME}
+                  width="1268"
+                  height="223"
+                  class="h-8 w-auto md:h-9"
+                  decoding="async"
+                />
+              </a>
+            )}
 
             <div class="ml-auto flex items-center gap-2">
-              <CartButton client:load />
+              {!landing && <CartButton client:load />}
               {user ? (
                 <div class="relative" data-menu>
                   {/* アバター（メニュートグル） */}
@@ -133,6 +148,33 @@ const desc =
                         {isAdmin(user) ? '出品管理（全件）' : '出品管理'}
                       </a>
                     )}
+                    {user.role === 'seller' && (
+                      <a href="/sell/profile" class="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-surface-muted">
+                        <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                          <path d="M3 7.5L9 3l6 4.5V15H3V7.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                          <path d="M7 15v-4h4v4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                        </svg>
+                        事業者情報
+                      </a>
+                    )}
+                    {isAdmin(user) && (
+                      <>
+                        <a href="/admin/sellers" class="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-surface-muted">
+                          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                            <path d="M3 7.5L9 3l6 4.5V15H3V7.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                            <path d="M7 15v-4h4v4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                          </svg>
+                          事業者管理
+                        </a>
+                        <a href="/admin/places" class="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-surface-muted">
+                          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                            <path d="M9 15.5s5-4.3 5-8.5a5 5 0 10-10 0c0 4.2 5 8.5 5 8.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                            <circle cx="9" cy="7" r="1.8" stroke="currentColor" stroke-width="1.6" />
+                          </svg>
+                          地図の場所管理
+                        </a>
+                      </>
+                    )}
                     <a href="/favorites" class="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-surface-muted">
                       <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
                         <path
@@ -143,6 +185,13 @@ const desc =
                         />
                       </svg>
                       お気に入り
+                    </a>
+                    <a href="/wanted" class="flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-medium text-ink no-underline hover:bg-surface-muted">
+                      <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                        <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.6" />
+                        <path d="M12 12l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                      </svg>
+                      欲しい材を問い合わせる
                     </a>
                     <form method="POST" action="/api/auth/signout" class="border-t border-hairline">
                       <button
@@ -160,12 +209,14 @@ const desc =
                 </div>
               ) : (
                 <>
-                  <a
-                    href="/sell"
-                    class="flex items-center gap-1.5 rounded-pill border border-ink bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink no-underline transition-colors hover:bg-surface-muted"
-                  >
-                    出品する
-                  </a>
+                  {!landing && (
+                    <a
+                      href="/sell"
+                      class="flex items-center gap-1.5 rounded-pill border border-ink bg-surface px-3.5 py-2 text-[13px] font-semibold text-ink no-underline transition-colors hover:bg-surface-muted"
+                    >
+                      出品する
+                    </a>
+                  )}
                   <a
                     href="/login"
                     class="rounded-pill bg-primary px-4 py-2 text-[13px] font-bold text-ink no-underline transition-colors hover:bg-primary-active"

@@ -1,11 +1,11 @@
 import type { Listing, ListingVariant, PriceUnit } from './types';
 
-/** 寸法のチップ用ラベル「厚20×幅180×長2000」を生成。 */
+/** 寸法のチップ用ラベル「長2,000×幅180×厚20」を生成（並びは長さ→幅→厚みで統一）。 */
 export function dimsLabel(v: Pick<ListingVariant, 'thicknessMm' | 'widthMm' | 'lengthMm'>): string {
-  return `厚${v.thicknessMm}×幅${v.widthMm}×長${v.lengthMm}`;
+  return `長${mmLabel(v.lengthMm)}×幅${mmLabel(v.widthMm)}×厚${mmLabel(v.thicknessMm)}`;
 }
 
-/** パターンの表示ラベル。明示ラベルが無ければ寸法から「厚20×幅180×長2000」を生成。 */
+/** パターンの表示ラベル。明示ラベルが無ければ寸法から「長2,000×幅180×厚20」を生成。 */
 export function variantLabel(v: Pick<ListingVariant, 'label' | 'thicknessMm' | 'widthMm' | 'lengthMm'>): string {
   if (v.label && v.label.trim()) return v.label.trim();
   return dimsLabel(v);
@@ -74,11 +74,11 @@ export function priceUnitLabel(unit: PriceUnit): string {
   return unit === 'per_m3' ? '/㎥' : '';
 }
 
-/** 価格表示の単位切り替え。'volume'=立米単価そのまま, 'piece'=1枚（1本）あたり。 */
+/** 価格表示の単位切り替え。'volume'=立米単価そのまま, 'piece'=1枚あたり。 */
 export type PriceDisplayMode = 'volume' | 'piece';
 
 /**
- * 1枚（1本）あたりの価格（円）。per_m3 は 立米単価×材積、per_item は単価そのまま。
+ * 1枚あたりの価格（円）。per_m3 は 立米単価×材積、per_item は単価そのまま。
  * 材積が無い（寸法未設定）場合は元の単価をそのまま返す。
  */
 export function pricePerPiece(
@@ -112,7 +112,66 @@ export function canSwitchPriceUnit(priceUnit: PriceUnit, volume: number): boolea
   return priceUnit === 'per_m3' && volume > 0;
 }
 
-/** 1本あたりの材積（㎥）。寸法が無ければ 0 */
+/** 価格帯の計算元（1パターン分の単価と材積）。 */
+export interface PriceOption {
+  priceUnit: PriceUnit;
+  price: number;
+  /** 1枚あたりの材積（㎥）。寸法が無ければ 0 */
+  volume: number;
+}
+
+/** 在庫のあるパターン。全パターン在庫切れなら全件を返す（表示を空にしないため）。 */
+export function availableVariants(variants: ListingVariant[]): ListingVariant[] {
+  const inStock = variants.filter((v) => v.stock > 0);
+  return inStock.length > 0 ? inStock : variants;
+}
+
+/** 出品の価格帯の計算元。パターンがあれば在庫のあるパターンごと、無ければ出品本体の単価。 */
+export function priceOptionsOf(
+  listing: Pick<Listing, 'variants' | 'priceUnit' | 'price' | 'lengthMm' | 'widthMm' | 'thicknessMm'>
+): PriceOption[] {
+  if (listing.variants.length > 0) {
+    return availableVariants(listing.variants).map((v) => ({
+      priceUnit: v.priceUnit,
+      price: v.price,
+      volume: volumePerUnit(v),
+    }));
+  }
+  return [{ priceUnit: listing.priceUnit, price: listing.price, volume: volumePerUnit(listing) }];
+}
+
+/**
+ * 表示モードに応じた価格の最小・最大。
+ * ㎥単価と本単価が混在すると㎥では比べられないため、'volume' でも1枚あたりで揃える。
+ * 寸法が無く1枚あたりに換算できないパターンがあれば単価のまま扱う。
+ */
+export function priceBounds(
+  options: PriceOption[],
+  mode: PriceDisplayMode
+): { min: number; max: number; basis: 'volume' | 'piece' } {
+  const allVolume = options.every((o) => o.priceUnit === 'per_m3');
+  const canConvert = options.every((o) => o.priceUnit !== 'per_m3' || o.volume > 0);
+  const basis = !canConvert || (mode === 'volume' && allVolume) ? 'volume' : 'piece';
+  const amounts = options.map((o) =>
+    basis === 'volume' ? o.price : pricePerPiece(o.priceUnit, o.price, o.volume)
+  );
+  return { min: Math.min(...amounts), max: Math.max(...amounts), basis };
+}
+
+/** 価格帯のラベル（「¥160〜¥720」「/枚」）。全パターン同額なら単一の価格で表示する。 */
+export function priceRangeDisplay(
+  options: PriceOption[],
+  mode: PriceDisplayMode
+): { priceLabel: string; unitLabel: string } {
+  const { min, max, basis } = priceBounds(options, mode);
+  const hasVolumePrice = options.some((o) => o.priceUnit === 'per_m3');
+  return {
+    priceLabel: min === max ? formatPrice(min) : `${formatPrice(min)}〜${formatPrice(max)}`,
+    unitLabel: hasVolumePrice ? (basis === 'volume' ? '/㎥' : '/枚') : '',
+  };
+}
+
+/** 1枚あたりの材積（㎥）。寸法が無ければ 0 */
 export function volumePerUnit(listing: {
   lengthMm?: number;
   widthMm?: number;
@@ -146,10 +205,55 @@ export function estimateVariantTotal(variant: ListingVariant, qty: number): numb
   return estimateAmount(variant.priceUnit, variant.price, volumePerUnit(variant), qty);
 }
 
-/** 寸法のサブラベル（製材済み: 長手/短手/厚み、不定形材: 一点物表記） */
+/** 出品のサイズ範囲（長さ/幅/厚み それぞれの min/max, mm）。 */
+export interface SizeRange {
+  lengthMin: number;
+  lengthMax: number;
+  widthMin: number;
+  widthMax: number;
+  thicknessMin: number;
+  thicknessMax: number;
+}
+
+/**
+ * 在庫のあるパターンを跨いだサイズ範囲。パターンが空なら本体のミラー値で代替する。
+ * 寸法が無い出品（irregular）は null。
+ */
+export function sizeRange(
+  listing: Pick<Listing, 'variants' | 'lengthMm' | 'widthMm' | 'thicknessMm'>
+): SizeRange | null {
+  const dims =
+    listing.variants.length > 0
+      ? availableVariants(listing.variants).map((v) => ({
+          l: v.lengthMm,
+          w: v.widthMm,
+          t: v.thicknessMm,
+        }))
+      : listing.lengthMm && listing.widthMm && listing.thicknessMm
+        ? [{ l: listing.lengthMm, w: listing.widthMm, t: listing.thicknessMm }]
+        : [];
+  if (dims.length === 0) return null;
+  const ls = dims.map((d) => d.l);
+  const ws = dims.map((d) => d.w);
+  const ts = dims.map((d) => d.t);
+  return {
+    lengthMin: Math.min(...ls),
+    lengthMax: Math.max(...ls),
+    widthMin: Math.min(...ws),
+    widthMax: Math.max(...ws),
+    thicknessMin: Math.min(...ts),
+    thicknessMax: Math.max(...ts),
+  };
+}
+
+/** 寸法の範囲ラベル（「1,000〜2,000」）。同値なら単一の値。単位は付けない。 */
+export function mmRangeLabel(min: number, max: number): string {
+  return min === max ? mmLabel(min) : `${mmLabel(min)}〜${mmLabel(max)}`;
+}
+
+/** 寸法のサブラベル（製材済み: 長さ/幅/厚み を範囲で、不定形材: 一点物表記） */
 export function dimensionsLabel(listing: Listing): string {
-  if (listing.shape === 'sawn' && listing.lengthMm && listing.widthMm && listing.thicknessMm) {
-    return `長手 ${listing.lengthMm.toLocaleString('ja-JP')}｜短手 ${listing.widthMm}｜厚み ${listing.thicknessMm}`;
-  }
-  return '不定形材・一点物';
+  const r = listing.shape === 'sawn' ? sizeRange(listing) : null;
+  if (!r) return '不定形材・一点物';
+  return `長さ ${mmRangeLabel(r.lengthMin, r.lengthMax)}｜幅 ${mmRangeLabel(r.widthMin, r.widthMax)}｜厚み ${mmRangeLabel(r.thicknessMin, r.thicknessMax)}`;
 }

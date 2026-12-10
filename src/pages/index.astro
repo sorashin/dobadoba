@@ -1,19 +1,318 @@
 ---
+import '@/styles/landing.css';
 import Base from '@/layouts/Base.astro';
 import { getData } from '@/lib/server/data';
 import { toCardView } from '@/lib/listingView';
 import { getSession } from '@/lib/server/session';
+import { makeRings } from '@/lib/rings';
 import { ListBrowser } from '@/components/listing/ListBrowser';
+import { WantedForm } from '@/components/inquiry/WantedForm';
+import { NakamaMap, type NakamaPin } from '@/components/landing/NakamaMap';
+import { NAKAMA_COLOR, NAKAMA_ICON, NAKAMA_LABEL } from '@/lib/nakamaKinds';
+import SellerPhoto from '@/components/seller/SellerPhoto.astro';
+import Cycle from '@/components/landing/Cycle.astro';
+import SellerLinks from '@/components/seller/SellerLinks.astro';
+import { Hero, type HeroNews } from '@/components/hero/Hero';
+import { RequestDock } from '@/components/landing/RequestDock';
+import { caseStudies, heroBefores } from '@/data/cases';
+import { summarizeSellers } from '@/lib/sellerView';
 
 const data = getData(Astro.locals.runtime?.env);
 const listings = await data.getListings(undefined, 'newest');
 const items = listings.map(toCardView);
 
+// 仲間たち：公開中の材がある材木屋（件数の多い順）と、事例
+const nakamaSellers = summarizeSellers(listings);
+const pins: NakamaPin[] = [
+  ...nakamaSellers.map(({ seller }) => ({
+    id: `seller-${seller.id}`,
+    kind: 'seller' as const,
+    name: seller.companyName,
+    note: seller.locationLabel,
+    lat: seller.lat,
+    lng: seller.lng,
+  })),
+  ...caseStudies.flatMap((c) =>
+    c.visit?.pin
+      ? [
+          {
+            id: `case-${c.id}`,
+            kind: c.category,
+            name: c.title,
+            note: c.visit.ended ? '終了しました' : c.visit.label,
+            lat: c.visit.pin.lat,
+            lng: c.visit.pin.lng,
+          },
+        ]
+      : [],
+  ),
+].filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng) && (p.lat !== 0 || p.lng !== 0));
+
+// 材木ニュース（Hero を流れる新着）：データバンクの最新 5 件の、投稿日・木の名前・材木情報ページ
+const newsDate = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const news: HeroNews[] = [...listings]
+  .sort((a, b) => new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime())
+  .slice(0, 5)
+  .map((l) => ({
+    date: newsDate.format(new Date(l.postedAt)).replaceAll('/', '.'),
+    iso: l.postedAt,
+    name: l.species || l.title,
+    href: `/items/${l.id}`,
+  }));
+
 const session = await getSession(Astro);
 const loggedIn = Boolean(session.user);
 const savedIds = session.user ? await data.getFavoriteIds(session.user.id) : [];
+// 問い合わせフォームの初期値（ログイン中なら氏名・会社名・メール）
+const buyer = session.user ? await data.getBuyerProfile(session.user.id) : null;
+const inquiryDefaults = buyer
+  ? { name: buyer.displayName, company: buyer.companyName, email: buyer.contactEmail }
+  : null;
+
+
+
+// 締めの背景に置く年輪
+const ring = makeRings(41);
 ---
 
-<Base title="在庫一覧">
-  <ListBrowser items={items} savedIds={savedIds} loggedIn={loggedIn} client:load />
+<Base landing>
+  <Fragment slot="head">
+    <link
+      href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Zen+Kurenaido&display=swap"
+      rel="stylesheet"
+    />
+    {/* JS が動くときだけ、スクロールで現れる要素を先に隠す */}
+    <script is:inline>
+      document.documentElement.classList.add('lp-js');
+    </script>
+  </Fragment>
+
+  {/* ===== Hero: ロゴ・天気・材木ニュース・前後のスライドショー ===== */}
+  <Hero cases={caseStudies} befores={heroBefores} news={news} client:load />
+
+  {/* ===== ドバドバとは：木がめぐる様子 ===== */}
+  <section
+    id="about"
+    class="lp scroll-mt-10 px-5 pb-[14vh] pt-[14vh] md:px-10 md:pb-[18vh] md:pt-[18vh]"
+    aria-labelledby="about-title"
+  >
+    <div class="mx-auto max-w-[1320px]">
+      <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+        <h2
+          id="about-title"
+          class="lp-mincho m-0 text-[22px] font-medium leading-[1.6] tracking-[0.03em] md:text-[30px]"
+          data-reveal
+        >
+          伊那の木が、暮らしにとどくまで。
+        </h2>
+        <p class="m-0 max-w-[32em] text-[14px] leading-[2.1] text-[color:var(--lp-sub)] md:text-[15px]" data-reveal>
+          山で育った木は、たくさんの手をわたって、家具や家になり、使われながら生きつづけます。ドバドバは、そのめぐりの途中で、木と人を引き合わせます。
+        </p>
+      </div>
+      <Cycle />
+    </div>
+  </section>
+
+  {/* ===== 仲間たち：地図と、材木屋・事例のサムネイル ===== */}
+  <section
+    id="sellers"
+    class="lp scroll-mt-10 border-t border-[color:var(--lp-line)] px-5 py-[14vh] md:px-10 md:py-[18vh]"
+    aria-labelledby="nakama-title"
+  >
+    <div class="mx-auto max-w-[1320px]">
+      <p class="lp-label m-0" data-reveal>Friends</p>
+      <div class="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <h2
+          id="nakama-title"
+          class="lp-mincho m-0 text-[clamp(36px,10vw,48px)] font-medium leading-[1.3] tracking-[0.03em] md:text-[clamp(48px,5vw,84px)]"
+          data-reveal="lines"
+        >
+          <span class="lp-line"><span>仲間たち</span></span>
+        </h2>
+        <p class="m-0 max-w-[32em] text-[14px] leading-[2.1] text-[color:var(--lp-sub)] md:text-[15px]" data-reveal>
+          木を伐り、挽き、手渡してくれる材木屋さんと、その木が使われている場所。伊那谷のどこにいるのか、地図でたどれます。
+        </p>
+      </div>
+
+      <div class="mt-10 md:mt-14" data-reveal>
+        <NakamaMap pins={pins} client:visible />
+      </div>
+
+      <ul class="nakama-grid">
+        {
+          nakamaSellers.map(({ seller, photos, count }, i) => {
+            return (
+              <li
+                class="nakama-thumb"
+                data-kind="seller"
+                data-pin={`seller-${seller.id}`}
+                data-reveal
+                style={`--d:${(i % 3) * 0.08}s`}
+              >
+                <SellerPhoto seller={seller} fallback={photos[0]} href={`/sellers/${seller.id}`} lazy />
+                <div class="nakama-meta">
+                  <span class="nakama-badge" aria-hidden="true" set:html={NAKAMA_ICON.seller} />
+                  <h3 class="nakama-name">
+                    {seller.companyName}
+                    <span>／{seller.trade ?? '材木屋'}</span>
+                  </h3>
+                  <SellerLinks seller={seller} class="nakama-links" />
+                </div>
+                <p class="nakama-sub">
+                  <a href={`/sellers/${seller.id}`} class="nakama-more">→もっと知る</a>
+                  <span>
+                    {seller.locationLabel}・{count} 件の材
+                  </span>
+                </p>
+              </li>
+            );
+          })
+        }
+      </ul>
+
+      <div class="nakama-heading">
+        <h3 id="nakama-cases-title" class="lp-mincho m-0" data-reveal>会いに行ける地域材</h3>
+        <p class="m-0" data-reveal>伊那の木が使われているお店や、展示・イベント、つくられたもの。</p>
+      </div>
+      <ul class="nakama-grid" aria-labelledby="nakama-cases-title">
+        {
+          caseStudies.map((c, i) => (
+            <li
+              class="nakama-thumb"
+              data-kind="case"
+              data-pin={`case-${c.id}`}
+              data-reveal
+              style={`--d:${(i % 3) * 0.08}s`}
+            >
+              <button
+                type="button"
+                class="nakama-photo"
+                data-case-row={c.id}
+                data-cursor-ring={c.title}
+                aria-haspopup="dialog"
+                aria-label={`事例を読む: ${c.title}`}
+              >
+                <span data-case-thumb>
+                  <img
+                    src={c.images[0].src}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    style={c.focus ? `object-position:${c.focus}` : undefined}
+                  />
+                </span>
+              </button>
+              <div class="nakama-meta">
+                <span
+                  class="nakama-badge"
+                  title={NAKAMA_LABEL[c.category]}
+                  style={`background:${NAKAMA_COLOR[c.category]}`}
+                  set:html={NAKAMA_ICON[c.category]}
+                />
+                <h4 class="nakama-name">
+                  {c.title}
+                  <span>／{c.kind}</span>
+                </h4>
+              </div>
+              <p class="nakama-sub">
+                {c.visit?.ended ? (
+                  <span class="nakama-ended">終了しました</span>
+                ) : c.visit?.url ? (
+                  <a href={c.visit.url} target="_blank" rel="noopener noreferrer" class="nakama-more">
+                    見に行ける場所：{c.visit.label ?? 'Google マップ'}
+                  </a>
+                ) : (
+                  <span>見に行ける場所は調整中です</span>
+                )}
+                {c.visit?.ended && c.visit.label && <span>{c.visit.label}</span>}
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  {/* ===== 材木データバンク ===== */}
+  <section id="databank" class="scroll-mt-14 border-t border-hairline" aria-labelledby="databank-title">
+    <div class="mx-auto flex max-w-[1440px] items-end justify-between gap-6 px-4 pb-2 pt-[10vh] md:px-6 md:pt-[14vh]">
+      <div>
+        <p class="lp-label m-0" data-reveal>Data Bank</p>
+        <h2
+          id="databank-title"
+          class="lp-mincho m-0 mt-4 whitespace-nowrap text-[clamp(24px,7.4vw,40px)] font-medium leading-[1.3] tracking-[0.03em] md:text-[clamp(44px,4.4vw,72px)]"
+          data-reveal="lines"
+        >
+          <span class="lp-line"><span>材木データバンク</span></span>
+        </h2>
+        <p class="m-0 mt-4 text-[14px] leading-[2] text-ink-sub md:text-[15px]" data-reveal style="--d:0.1s">
+          いま手渡せる木を、一本ずつ記録しています。
+        </p>
+      </div>
+      <p class="lp-mincho m-0 whitespace-nowrap text-ink" data-reveal>
+        <span class="text-[clamp(40px,11vw,56px)] leading-none md:text-[clamp(56px,5vw,88px)]">{items.length}</span>
+        <span class="ml-1 text-[14px] text-ink-sub">件</span>
+      </p>
+    </div>
+    <ListBrowser items={items} savedIds={savedIds} loggedIn={loggedIn} client:visible />
+  </section>
+
+  {/* ===== 締め: 欲しい材の相談 ===== */}
+  <section
+    id="request"
+    class="lp lp-dark overflow-hidden px-5 py-[14vh] md:px-10 md:py-[18vh]"
+    aria-labelledby="request-title"
+  >
+    <svg
+      viewBox="0 0 100 100"
+      class="lp-turn pointer-events-none absolute right-[-22vw] top-1/2 -mt-[45vw] h-[90vw] w-[90vw] opacity-[0.16] md:right-[-12vw] md:-mt-[31vw] md:h-[62vw] md:w-[62vw]"
+      aria-hidden="true"
+    >
+      <g fill="none" stroke="#f6f1e6" stroke-width="1" stroke-linejoin="round">
+        {[...ring.rings, ring.outer, ring.crack].map((d) => <path d={d} vector-effect="non-scaling-stroke" />)}
+      </g>
+    </svg>
+    <div class="relative mx-auto grid max-w-[1320px] items-start gap-12 md:grid-cols-[6fr_5fr] md:gap-16">
+      <div class="md:sticky md:top-24">
+        <p class="lp-label m-0" data-reveal>Ask</p>
+        <h2
+          id="request-title"
+          class="lp-mincho m-0 mt-6 text-[clamp(34px,9.6vw,46px)] font-medium leading-[1.45] tracking-[0.03em] md:text-[clamp(44px,4.6vw,84px)] md:leading-[1.35]"
+          data-reveal="lines"
+        >
+          <span class="lp-line"><span>探している木が、</span></span>
+          <span class="lp-line" style="--i:1"><span>ここになければ。</span></span>
+        </h2>
+        <p class="m-0 mt-8 max-w-[30em] text-[14px] leading-[2.15] opacity-75 md:text-[15px]" data-reveal style="--d:0.15s">
+          サイトに載っていない材も、地域の事業者に在庫があるかもしれません。樹種や寸法が決まっていなくても、探している木のことを聞かせてください。ログインは不要です。
+        </p>
+        <p class="lp-label m-0 mt-[10vh] hidden md:block">伊那森林素材センター ドバドバ</p>
+      </div>
+
+      {/* 問い合わせフォーム（このページのなかで送れる） */}
+      <div class="lp-ask-form" data-reveal style="--d:0.2s">
+        <WantedForm defaults={inquiryDefaults} inline client:visible />
+      </div>
+    </div>
+  </section>
+
+  {/* 右下に常に置く：軽トラ（カート）と「材をリクエスト」 */}
+  <RequestDock client:load />
+
+  <div id="lp-cursor" aria-hidden="true">
+    <span></span>
+    <svg viewBox="0 0 120 120" width="120" height="120">
+      <path id="lp-cursor-path" d="M60,16a44,44 0 1,1 -0.01,0" fill="none"></path>
+      <text><textPath href="#lp-cursor-path"></textPath></text>
+    </svg>
+  </div>
 </Base>
+
+<script>
+  import '@/scripts/landing';
+</script>

@@ -1,0 +1,132 @@
+---
+// 材木屋さんのページ。上に屋号、その下にプロフィール（部品）、その下に、その材木屋の材をそのまま並べる。
+// プロフィールは DB（profiles）と出品データにある内容だけで組み立てる。
+import SellerPhoto from '@/components/seller/SellerPhoto.astro';
+import '@/styles/landing.css';
+import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
+import { getSession } from '@/lib/server/session';
+import { toCardView } from '@/lib/listingView';
+import { summarizeSellers } from '@/lib/sellerView';
+import { ListingCard } from '@/components/listing/ListingCard';
+import SellerProfile from '@/components/seller/SellerProfile.astro';
+
+export const prerender = false;
+
+const data = getData(Astro.locals.runtime?.env);
+// role=seller の一覧から探す（購入者のプロフィールを誤って公開しないため）
+const seller = (await data.getSellers()).find((s) => s.id === Astro.params.id);
+if (!seller) {
+  return new Response('Not found', { status: 404 });
+}
+
+const listings = await data.getSellerListings(seller.id);
+const items = listings.map(toCardView);
+const summary = summarizeSellers(listings)[0];
+const species = summary?.species ?? [];
+const photos = summary?.photos ?? [];
+
+const session = await getSession(Astro);
+const loggedIn = Boolean(session.user);
+const savedIds = session.user ? await data.getFavoriteIds(session.user.id) : [];
+
+const coord = `${Math.abs(seller.lat).toFixed(2)}°${seller.lat >= 0 ? 'N' : 'S'} ${Math.abs(seller.lng).toFixed(2)}°${seller.lng >= 0 ? 'E' : 'W'}`;
+const desc = seller.bio ?? `${seller.locationLabel}の材木屋、${seller.companyName}の紹介と、いま手渡せる材の一覧です。`;
+---
+
+<Base title={seller.companyName} description={desc}>
+  <Fragment slot="head">
+    <link
+      href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Zen+Kurenaido&display=swap"
+      rel="stylesheet"
+    />
+  </Fragment>
+
+  {/* ===== 題：屋号 ===== */}
+  <section class="lp px-5 pb-10 pt-10 md:px-10 md:pb-14 md:pt-16" aria-labelledby="seller-name">
+    <div class="mx-auto max-w-[1320px]">
+      <p class="lp-label m-0">
+        <a href="/#sellers" class="text-inherit no-underline hover:underline">仲間たち</a>
+        <span class="mx-2 inline-block h-px w-6 bg-current align-middle opacity-50"></span>
+        {seller.trade ?? '材木屋'}
+        <span class="mx-2 inline-block h-px w-6 bg-current align-middle opacity-50"></span>
+        {coord}
+      </p>
+      <div class="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <h1
+          id="seller-name"
+          class="lp-mincho m-0 text-[clamp(34px,9vw,46px)] font-medium leading-[1.3] tracking-[0.02em] md:text-[clamp(48px,5.4vw,92px)]"
+        >
+          {seller.companyName}
+        </h1>
+        <p class="m-0 flex items-center gap-3 text-[14px] text-[color:var(--lp-sub)]">
+          <span
+            class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+            style={`background:${seller.avatarColor}`}
+            aria-hidden="true"
+          >
+            {seller.shortLabel}
+          </span>
+          {seller.locationLabel}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  {/* ===== プロフィール ===== */}
+  <section class="lp px-5 pb-20 md:px-10 md:pb-28" aria-label={`${seller.companyName}のプロフィール`}>
+    <div class="mx-auto grid max-w-[1320px] items-start gap-10 border-t border-[color:var(--lp-ink)] pt-10 md:grid-cols-[5fr_7fr] md:gap-16 md:pt-14">
+      {/* 写真（出品している材）と、縦書きのキャッチコピー */}
+      <div class="nakama-thumb" data-kind="seller">
+        <SellerPhoto seller={seller} fallback={photos[0]} />
+      </div>
+
+      <div>
+        <SellerProfile seller={seller} />
+        <dl class="seller-profile mt-0" data-variant="full">
+          {
+            species.length > 0 && (
+              <div class="seller-profile-row">
+                <dt>扱っている樹種</dt>
+                <dd>{species.join('・')}</dd>
+              </div>
+            )
+          }
+          <div class="seller-profile-row">
+            <dt>いま手渡せる材</dt>
+            <dd>
+              <a href="#seller-items" class="text-inherit no-underline">
+                <span class="lp-mincho text-[26px] leading-none">{items.length}</span>
+                <span class="ml-1 text-[13px] text-[color:var(--lp-sub)]">件</span>
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  {/* ===== この材木屋の材 ===== */}
+  <section class="mx-auto max-w-[1320px] px-4 pb-24 pt-10 md:px-10 md:pt-14" aria-labelledby="seller-items">
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 id="seller-items" class="m-0 scroll-mt-20 text-[19px] font-semibold md:text-[21px]">{seller.companyName}の材</h2>
+      <span class="text-[13px] text-ink-sub">{items.length} 件</span>
+    </div>
+    {
+      items.length === 0 ? (
+        <div class="mt-8 rounded-card border border-hairline bg-surface p-10 text-center">
+          <p class="m-0 text-[15px] font-medium text-ink">いま公開中の材はありません。</p>
+          <a href="/#request" class="mt-4 inline-block text-[14px] font-semibold text-ink underline">
+            欲しい材を問い合わせる
+          </a>
+        </div>
+      ) : (
+        <div class="mt-6 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {items.map((item, i) => (
+            <ListingCard item={item} index={i} initialSaved={savedIds.includes(item.id)} loggedIn={loggedIn} client:load />
+          ))}
+        </div>
+      )
+    }
+  </section>
+</Base>

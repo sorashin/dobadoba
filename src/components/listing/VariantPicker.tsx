@@ -33,7 +33,9 @@ interface Props {
 }
 
 export function VariantPicker({ listingId, variants }: Props) {
-  const [selectedId, setSelectedId] = useState(variants[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState(
+    (variants.find((v) => v.stock > 0) ?? variants[0])?.id ?? ''
+  );
   const priceMode = usePriceMode();
 
   // マウント時に初期選択を配信（RequestSheet が初期値を拾えるよう）。

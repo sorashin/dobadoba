@@ -1,0 +1,191 @@
+---
+/**
+ * 「ドバドバとは」の、木がめぐる様子の図。
+ * 伊那で育つ → 選んで伐る → 挽く → つくる（木工職人）／建てる（大工）→ 暮らす → また森へ。
+ *
+ * 絵は手描き風の線画（SVG）。線は feTurbulence でわずかに揺らし、色は版ずれのように少しずらして置く。
+ * 広い画面では 3 列 × 2 段を時計回りに一周し、狭い画面では上から下へ並ぶ。
+ */
+
+/** 針葉樹 1 本（x = 幹の位置、b = 根元の高さ、s = 大きさ） */
+const conifer = (x: number, b: number, s = 1) => {
+  const p = (dx: number, dy: number) => `${(x + dx * s).toFixed(1)} ${(b - dy * s).toFixed(1)}`;
+  return (
+    `M${p(0, 0)}L${p(0, 12)}` +
+    `M${p(-18, 12)}L${p(0, 40)}L${p(18, 12)}Z` +
+    `M${p(-13, 31)}L${p(0, 56)}L${p(13, 31)}` +
+    `M${p(-9, 49)}L${p(0, 70)}L${p(9, 49)}`
+  );
+};
+
+const steps = [
+  { key: 'grow', title: '育つ', text: '伊那の山で、何十年もかけて木が育つ。', arrow: 'right' },
+  { key: 'fell', title: '選んで、伐る', text: '山を歩いて、一本ずつ選び、伐り出す。', arrow: 'right' },
+  { key: 'saw', title: '挽く', text: '製材所で木目を読み、板や柱にする。', arrow: 'down' },
+  { key: 'make', title: 'つくる', text: '木工職人の手で、家具や道具になる。', arrow: 'left' },
+  { key: 'build', title: '建てる', text: '大工の手で、家や小屋、まちの施設になる。', arrow: 'left' },
+  { key: 'live', title: '暮らす', text: '使われ、手入れされ、暮らしのなかで生きつづける。', arrow: 'up' },
+] as const;
+---
+
+<div class="lp-cycle">
+  {/* 線を揺らすフィルター（全部の絵で共有） */}
+  <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="lp-rough" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" result="n"></feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"
+        ></feDisplacementMap>
+      </filter>
+    </defs>
+  </svg>
+
+  <ol class="lp-cycle-grid">
+    {
+      steps.map((s, i) => (
+        <li class="lp-cycle-step" data-step={i + 1} data-arrow={s.arrow} data-reveal style={`--d:${i * 0.08}s`}>
+          <div class="lp-cycle-art">
+            <svg viewBox="0 0 240 180" role="img" aria-label={`${s.title}：${s.text}`}>
+              <g filter="url(#lp-rough)">
+                {s.key === 'grow' && (
+                  <>
+                    <circle class="c-aka" cx="189" cy="47" r="15" />
+                    <path class="c-moss" d="M10 153Q44 124 82 140T154 135T236 150V172H10Z" />
+                    <g class="ink">
+                      <circle cx="186" cy="44" r="15" />
+                      <path d="M18 132L66 64L98 106L128 76L190 132" />
+                      <path d="M56 78l10 8l8-6M120 88l8 6l8-7" />
+                      <path d="M6 150Q40 121 78 137T150 132T234 147" />
+                      <path d={conifer(52, 148, 0.82)} />
+                      <path d={conifer(96, 152, 1.08)} />
+                      <path d={conifer(142, 146, 0.7)} />
+                      <path d="M196 150v-13M196 141q-9-2-9-11q9 0 9 9M196 139q9-2 9-11q-9 0-9 9" />
+                    </g>
+                  </>
+                )}
+                {s.key === 'fell' && (
+                  <>
+                    <path class="c-moss" d="M36 78q-16-22 6-38q4-24 30-20q22-12 36 8q22 4 18 28q10 22-14 30q-40 12-76-8Z" />
+                    <path class="c-aka" d="M144 82a11 11 0 0 1 22 0Z" />
+                    <g class="ink">
+                      <path d="M8 152H232" />
+                      {/* 立っている木と、選んだしるし */}
+                      <path d="M66 152V88M88 152V88" />
+                      <path d="M32 74q-16-22 6-38q4-24 30-20q22-12 36 8q22 4 18 28q10 22-14 30q-40 12-76-8Z" />
+                      <path d="M52 58q10-8 20 0M84 44q8-6 16 0" />
+                      {/* 人 */}
+                      <circle cx="152" cy="86" r="9" />
+                      <path d="M141 82a11 11 0 0 1 22 0Z" />
+                      <path d="M152 96V128M152 128l-9 24M152 128l9 24M152 104l-24 6l-14-4" />
+                      <path d="M110 100l6 12l-28 4l-2-8Z" />
+                      {/* 切り株 */}
+                      <ellipse cx="204" cy="136" rx="19" ry="7" />
+                      <path d="M185 136v14q19 9 38 0v-14" />
+                      <ellipse cx="204" cy="136" rx="10" ry="3.6" />
+                    </g>
+                    <path class="mark" d="M66 118H88" />
+                  </>
+                )}
+                {s.key === 'saw' && (
+                  <>
+                    <circle class="c-sand" cx="181" cy="92" r="30" />
+                    <path class="c-aka" d="M34 150h112v9H34Z" />
+                    <g class="ink">
+                      {/* 丸太 */}
+                      <path d="M38 70H148M38 104H148" />
+                      <path d="M38 70q-9 17 0 34" />
+                      <ellipse cx="148" cy="87" rx="8" ry="17" />
+                      <ellipse cx="148" cy="87" rx="3.5" ry="8" />
+                      <path d="M60 80h44M72 92h36" />
+                      {/* 丸のこ */}
+                      <circle cx="178" cy="88" r="30" />
+                      <circle class="teeth" cx="178" cy="88" r="34" />
+                      <circle cx="178" cy="88" r="5" />
+                      <path d="M150 126H222M160 126v24M212 126v24" />
+                      {/* 挽いた板 */}
+                      <path d="M30 146h112v9H30ZM36 137h100v9M44 128h84v9M44 128v9M128 128v9M36 137v9M136 137v9" />
+                    </g>
+                    <path class="dots" d="M196 124v.1M204 132v.1M190 136v.1M210 122v.1M200 142v.1" />
+                  </>
+                )}
+                {s.key === 'make' && (
+                  <>
+                    <path class="c-sand" d="M28 108h126v10H28Z" />
+                    <path class="c-aka" d="M180 122h40v8h-40Z" />
+                    <g class="ink">
+                      <path d="M8 154H232" />
+                      {/* 作業台 */}
+                      <path d="M24 104H150V114H24ZM36 114V154M138 114V154M36 136H138" />
+                      {/* かんな と かんなくず */}
+                      <path d="M74 104v-12h26l6 12M82 92l4-10" />
+                      <path d="M60 100q-8-2-6-9q6-4 8 2q-2 4-5 2M48 102q-6-6 0-10" />
+                      {/* 人 */}
+                      <circle cx="118" cy="62" r="9" />
+                      <path d="M118 72V104M118 80l-18 14M118 80l14 20" />
+                      <path d="M109 60q9-12 18 0" />
+                      {/* 椅子 */}
+                      <path d="M178 154V84M178 118H216M216 118V154M178 90H190M178 104H190M190 84V118" />
+                      <path d="M180 138H216" />
+                    </g>
+                  </>
+                )}
+                {s.key === 'build' && (
+                  <>
+                    <path class="c-sand" d="M44 98L114 50L184 98Z" />
+                    <path class="c-aka" d="M150 62a10 10 0 0 1 20 0Z" />
+                    <g class="ink">
+                      <path d="M8 154H232" />
+                      {/* 骨組み */}
+                      <path d="M50 154V94M110 154V94M170 154V94M42 94H178" />
+                      <path d="M38 96L110 46L182 96M110 46V94M74 70V94M146 70V94" />
+                      <path d="M50 114L70 94M170 114L150 94M50 126H170" />
+                      {/* はしご */}
+                      <path d="M200 154L190 78M216 154L206 78M194 96H208M196 114H210M198 132H213" />
+                      {/* 屋根の上の大工 */}
+                      <circle cx="158" cy="66" r="8" />
+                      <path d="M148 62a10 10 0 0 1 20 0Z" />
+                      <path d="M158 74V88M158 78l-14-6M144 72l-4-10M136 60l10 4" />
+                    </g>
+                  </>
+                )}
+                {s.key === 'live' && (
+                  <>
+                    <path class="c-aka" d="M40 100L98 58L156 100Z" />
+                    <path class="c-moss" d="M196 96q-14-4-10-20q-2-16 14-16q14-8 22 6q12 8 4 22q-6 12-30 8Z" />
+                    <g class="ink">
+                      <path d="M8 154H232" />
+                      {/* 家 */}
+                      <path d="M44 154V96H140V154M34 98L92 56L150 98" />
+                      <path d="M112 72V54h12v27" />
+                      <path d="M118 46q-8-6 0-12q8-6 0-12" />
+                      <path d="M60 154V118H82V154M100 112h26v22h-26ZM113 112v22M100 123h26" />
+                      <path d="M77 136v.1" />
+                      {/* 木 */}
+                      <path d="M204 154V98M192 92q-14-4-10-20q-2-16 14-16q14-8 22 6q12 8 4 22q-6 12-30 8Z" />
+                      {/* 犬 */}
+                      <path d="M158 140q10-8 22 0v14M158 140v14M166 152v-6M174 152v-6M180 140l6-8" />
+                      <path d="M158 140q-10 2-10-8q0-6 8-6l4 4M150 126l-2-6l6 4" />
+                    </g>
+                  </>
+                )}
+              </g>
+            </svg>
+          </div>
+          <div class="lp-cycle-cap">
+            <p class="lp-cycle-num" aria-hidden="true">{i + 1}</p>
+            <h3 class="lp-hand">{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+          {/* 次の場面への矢印（最後の場面は、また最初へ戻る） */}
+          <span class="lp-cycle-arrow" aria-hidden="true">
+            <svg viewBox="0 0 64 28" fill="none">
+              <path d="M3 15q14-9 28-2t27-1" filter="url(#lp-rough)" />
+              <path d="M49 4l10 8l-11 8" filter="url(#lp-rough)" />
+            </svg>
+            {i === steps.length - 1 && <em class="lp-hand">そしてまた、森へ</em>}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+</div>

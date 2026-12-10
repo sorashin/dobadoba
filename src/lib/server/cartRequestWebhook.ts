@@ -4,7 +4,7 @@
 
 /** 事業者種別（法人 / 個人）。 */
 export type BuyerOrgType = 'corporate' | 'individual';
-/** 受け取り方法（現地受け取り / 配達希望）。 */
+/** 受け取り方法（現地受け取り / 配送を相談）。 */
 export type DeliveryMethod = 'pickup' | 'delivery';
 
 /** GAS Web App に送るペイロード（1リクエスト＝複数材）。 */
@@ -19,7 +19,7 @@ export interface CartRequestWebhookPayload {
   buyerOrgType: BuyerOrgType;
   /** 会社名（法人時のみ。個人は空） */
   buyerCompany?: string;
-  /** 受け取り方法（現地 / 配達） */
+  /** 受け取り方法（現地 / 配送を相談） */
   deliveryMethod: DeliveryMethod;
   /** 配送先（deliveryMethod='delivery' のときのみ。現地受け取りは undefined）。 */
   shippingAddress?: {
@@ -83,6 +83,19 @@ export async function postCartRequestToWebhook(
     return;
   }
 
+  await sendToGas(url, token, payload, 'cart-webhook');
+}
+
+/**
+ * GAS Web App へ JSON を POST する。通知の失敗で保存済みのデータを無駄にしないよう、
+ * 例外は投げずログのみ。GAS はエラーでも HTTP 200 で { ok: false } を返すので本文も確認する。
+ */
+export async function sendToGas(
+  url: string,
+  token: string | undefined,
+  payload: object,
+  logLabel: string
+): Promise<void> {
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -90,11 +103,15 @@ export async function postCartRequestToWebhook(
       // GAS の doPost は token をボディで受け取り照合する（ヘッダはGASに渡りづらいため）。
       body: JSON.stringify({ token, ...payload }),
     });
+    const detail = await res.text();
     if (!res.ok) {
-      const detail = await res.text();
-      console.error(`[cart-webhook] GAS 送信失敗 (${res.status}): ${detail}`);
+      console.error(`[${logLabel}] GAS 送信失敗 (${res.status}): ${detail}`);
+      return;
+    }
+    if (/"ok"\s*:\s*false/.test(detail)) {
+      console.error(`[${logLabel}] GAS がエラーを返しました: ${detail}`);
     }
   } catch (err) {
-    console.error('[cart-webhook] GAS 送信中にエラー:', err);
+    console.error(`[${logLabel}] GAS 送信中にエラー:`, err);
   }
 }

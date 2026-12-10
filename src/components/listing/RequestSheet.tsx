@@ -43,7 +43,7 @@ export function RequestSheet({
   // 選択中パターン。VariantPicker（写真下の island）の選択を CustomEvent で受け取る。
   // 初期値は先頭パターン。パターンが無い出品（irregular 等）では undefined。
   const [selectedVariant, setSelectedVariant] = useState<VariantView | undefined>(
-    hasVariants ? detail.variants[0] : undefined
+    hasVariants ? (detail.variants.find((v) => v.stock > 0) ?? detail.variants[0]) : undefined
   );
 
   useEffect(() => {
@@ -62,6 +62,8 @@ export function RequestSheet({
   // VariantView と DetailView は price/priceUnit/unitLabel/priceLabel/volumePerUnit/stock/stockLine を共通で持つ。
   const active = selectedVariant ?? detail;
   const maxQty = Math.max(1, active.stock);
+  // 製材品の在庫切れ（全パターン0枚で公開中など）はカートに入れられない。
+  const soldOut = isSawn && active.stock <= 0;
 
   // 価格表示モード（立米単価 ⇄ 1枚あたり）。全アイランド共有。
   const priceMode = usePriceMode();
@@ -69,7 +71,7 @@ export function RequestSheet({
 
   // 概算金額
   const estimate = estimateAmount(active.priceUnit, active.price, active.volumePerUnit, qty);
-  const volLine = isSawn ? `${active.volumePerUnit.toFixed(4)} ㎥/本 × ${qty} 本` : '';
+  const volLine = isSawn ? `${active.volumePerUnit.toFixed(4)} ㎥/枚 × ${qty} 枚` : '';
 
   const openSheet = () => {
     setSent(false);
@@ -136,9 +138,10 @@ export function RequestSheet({
             <button
               type="button"
               onClick={openSheet}
-              className="whitespace-nowrap rounded-btn bg-primary px-6 py-3.5 text-[16px] font-bold text-ink transition-colors hover:bg-primary-active"
+              disabled={soldOut}
+              className="whitespace-nowrap rounded-btn bg-primary px-6 py-3.5 text-[16px] font-bold text-ink transition-colors hover:bg-primary-active disabled:cursor-not-allowed disabled:opacity-45"
             >
-              カートに追加
+              {soldOut ? '在庫なし' : 'カートに追加'}
             </button>
           )}
         </div>
@@ -176,9 +179,10 @@ export function RequestSheet({
               <button
                 type="button"
                 onClick={openSheet}
-                className="mt-4 w-full rounded-btn bg-primary py-3.5 text-[16px] font-bold text-ink transition-colors hover:bg-primary-active"
+                disabled={soldOut}
+                className="mt-4 w-full rounded-btn bg-primary py-3.5 text-[16px] font-bold text-ink transition-colors hover:bg-primary-active disabled:cursor-not-allowed disabled:opacity-45"
               >
-                カートに追加
+                {soldOut ? '在庫なし' : 'カートに追加'}
               </button>
               <p className="mt-3 text-[12px] leading-relaxed text-ink-sub">
                 カートに入れて、他の材とまとめて購入リクエストを送れます。送信時点では支払いは発生しません。
@@ -247,7 +251,7 @@ export function RequestSheet({
                 {isSawn ? (
                   <>
                     <div className="flex items-center justify-between py-4.5">
-                      <span className="text-[15px] font-medium">数量（本）</span>
+                      <span className="text-[15px] font-medium">数量（枚）</span>
                       <span className="flex items-center gap-1">
                         <button
                           type="button"

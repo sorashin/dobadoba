@@ -70,6 +70,17 @@ const supabaseAnonKey = env?.SUPABASE_ANON_KEY ?? import.meta.env.SUPABASE_ANON_
               在庫を出品・出品管理
             </span>
           </button>
+          <button
+            type="submit"
+            name="demo"
+            value="admin-demo"
+            class="rounded-btn border border-ink bg-surface px-4 py-3.5 text-left text-[15px] font-semibold text-ink transition-colors hover:bg-surface-muted"
+          >
+            運営としてログイン（管理者）
+            <span class="mt-0.5 block text-[12px] font-normal text-ink-sub">
+              代理出品・事業者管理・地図の場所管理
+            </span>
+          </button>
         </form>
       </>
     ) : (

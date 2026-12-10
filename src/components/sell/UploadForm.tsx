@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { SPECIES_OPTIONS, modelFormatFromUrl } from '@/lib/listingInput';
+import { SPECIES_OPTIONS, defaultMinUnitLabel, modelFormatFromUrl } from '@/lib/listingInput';
 import { isGaussianSplatPly, compressPlyToKsplat } from '@/lib/splatCompress';
 import {
   MODEL_ORIENTATION_OPTIONS,
@@ -8,7 +8,7 @@ import {
 import { ModelViewer } from '@/components/viewer/ModelViewer';
 import { onImgError } from '@/lib/image';
 import { useDismissableSheet } from '@/lib/useDismissableSheet';
-import type { ModelFormat, ModelOrientation, PriceUnit, Shape } from '@/lib/types';
+import type { Listing, ModelFormat, ModelOrientation, PriceUnit, Shape } from '@/lib/types';
 
 // ===== 寸法・在庫・価格パターンのフォーム行 =====
 interface VariantRow {
@@ -69,10 +69,43 @@ export interface UploadFormInitial {
   photos: { url: string; isMain: boolean }[];
 }
 
+/** 出品データからフォームの初期値を作る（編集・複製で共通）。 */
+export function toUploadFormInitial(listing: Listing): UploadFormInitial {
+  return {
+    id: listing.id,
+    title: listing.title,
+    species: listing.species,
+    shape: listing.shape,
+    lengthMm: listing.lengthMm,
+    widthMm: listing.widthMm,
+    thicknessMm: listing.thicknessMm,
+    stock: listing.stock,
+    price: listing.price,
+    variants: listing.variants,
+    minUnitLabel: listing.minUnitLabel,
+    description: listing.description,
+    moisture: listing.moisture,
+    dryness: listing.dryness,
+    heartwood: listing.heartwood,
+    knots: listing.knots,
+    modelUrl: listing.modelUrl,
+    modelFormat: listing.modelFormat,
+    modelOrientation: listing.modelOrientation,
+    modelPosterUrl: listing.modelPosterUrl,
+    photos: listing.photos,
+  };
+}
+
 interface Props {
   sellerName: string;
   /** 編集モード時の初期値。未指定なら新規作成。 */
   initial?: UploadFormInitial;
+  /** true なら initial を複製元として扱い、新規出品として保存する。 */
+  duplicate?: boolean;
+  /** 運営の代理出品時の出品者候補。指定すると出品者の選択欄を出す。 */
+  sellerOptions?: { id: string; companyName: string }[];
+  /** 出品者の初期選択（代理出品時）。 */
+  initialSellerId?: string;
 }
 
 interface PhotoSlot {
@@ -99,8 +132,20 @@ const labelClass = 'block text-[13px] font-semibold mb-1.5';
 const sectionClass = 'mt-7 border-t border-hairline pt-6.5';
 const sectionTitle = 'text-[18px] font-semibold';
 
-export function UploadForm({ sellerName, initial }: Props) {
-  const isEdit = Boolean(initial);
+export function UploadForm({
+  sellerName,
+  initial,
+  duplicate = false,
+  sellerOptions,
+  initialSellerId,
+}: Props) {
+  const isEdit = Boolean(initial) && !duplicate;
+  // 代理出品の出品者。候補に無い id は無視する。
+  const isProxy = sellerOptions !== undefined;
+  const [sellerId, setSellerId] = useState(
+    sellerOptions?.some((s) => s.id === initialSellerId) ? initialSellerId! : ''
+  );
+  const selectedSellerName = sellerOptions?.find((s) => s.id === sellerId)?.companyName;
 
   // 樹種: 選択肢にあればそのまま、無ければ「その他」+自由入力
   const initialSpeciesKnown =
@@ -148,7 +193,13 @@ export function UploadForm({ sellerName, initial }: Props) {
 
   // irregular（一点物）用の単一価格。
   const [price, setPrice] = useState(initial?.price?.toString() ?? '');
-  const [minUnitLabel, setMinUnitLabel] = useState(initial?.minUnitLabel ?? '1本からOK');
+  const [minUnitLabel, setMinUnitLabel] = useState(initial?.minUnitLabel ?? defaultMinUnitLabel(initial?.shape ?? 'sawn'));
+
+  // 形状を切り替えたとき、最小取引単位が既定のままなら新しい形状の既定に合わせる。
+  function changeShape(next: Shape) {
+    if (minUnitLabel === defaultMinUnitLabel(shape)) setMinUnitLabel(defaultMinUnitLabel(next));
+    setShape(next);
+  }
 
   function updateVariant(idx: number, patch: Partial<VariantRow>) {
     setVariants((prev) => prev.map((v, i) => (i === idx ? { ...v, ...patch } : v)));
@@ -402,6 +453,7 @@ export function UploadForm({ sellerName, initial }: Props) {
 
   // ===== バリデーション → 確認ダイアログ =====
   function validate(): string | null {
+    if (isProxy && !sellerId) return '出品者を選択してください。';
     if (!title.trim()) return '商品名を入力してください。';
     if (!species) return '樹種を入力してください。';
     if (isSawn) {
@@ -409,9 +461,13 @@ export function UploadForm({ sellerName, initial }: Props) {
         const v = variants[i]!;
         const n = i + 1;
         if (!v.lengthMm || !v.widthMm || !v.thicknessMm)
-          return `パターン${n}の寸法（長手・短手・厚み）を入力してください。`;
-        if (!v.stock || Number(v.stock) < 1) return `パターン${n}の在庫本数を入力してください。`;
+          return `パターン${n}の寸法（長さ・幅・厚み）を入力してください。`;
+        if (v.stock === '' || Number(v.stock) < 0) return `パターン${n}の在庫枚数を入力してください。`;
         if (!v.price || Number(v.price) <= 0) return `パターン${n}の価格を入力してください。`;
+      }
+      // 新規出品は在庫なしでは公開できない（編集で0にすると売切れになる）。
+      if (!isEdit && variants.every((v) => Number(v.stock) < 1)) {
+        return '在庫を1枚以上入力してください。';
       }
     } else {
       if (!price || Number(price) <= 0) return '価格を入力してください。';
@@ -460,7 +516,7 @@ export function UploadForm({ sellerName, initial }: Props) {
       // sawn は variants を送る。irregular は単一価格のみ。
       variants: variantPayload,
       price: isSawn ? undefined : Number(price),
-      minUnitLabel: minUnitLabel.trim() || '1本からOK',
+      minUnitLabel: minUnitLabel.trim() || defaultMinUnitLabel(shape),
       description: description.trim() || undefined,
       moisture: moisture.trim() || undefined,
       dryness: dryness.trim() || undefined,
@@ -489,7 +545,7 @@ export function UploadForm({ sellerName, initial }: Props) {
         : await fetch('/api/listings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(isProxy ? { ...payload, sellerId } : payload),
           });
       const j = (await res.json()) as { ok?: boolean; message?: string };
       if (!res.ok || !j.ok) throw new Error(j.message || '送信に失敗しました。');
@@ -507,7 +563,7 @@ export function UploadForm({ sellerName, initial }: Props) {
     setTitle('');
     setVariants([emptyVariant()]);
     setPrice('');
-    setMinUnitLabel('1本からOK');
+    setMinUnitLabel(defaultMinUnitLabel(shape));
     setMoisture('');
     setDryness('');
     setHeartwood('');
@@ -567,7 +623,7 @@ export function UploadForm({ sellerName, initial }: Props) {
       {/* ヘッダー */}
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-hairline bg-surface px-4 py-3">
         <a
-          href={isEdit ? '/sell/manage' : '/'}
+          href={isEdit || isProxy || duplicate ? '/sell/manage' : '/'}
           aria-label="戻る"
           className="flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center rounded-pill bg-surface-muted no-underline"
         >
@@ -576,10 +632,51 @@ export function UploadForm({ sellerName, initial }: Props) {
           </svg>
         </a>
         <span className="text-[18px] font-semibold">{isEdit ? '出品を編集' : '商品を出品'}</span>
-        <span className="ml-auto text-[13px] font-medium text-ink-sub">{sellerName}</span>
+        <span className="ml-auto text-[13px] font-medium text-ink-sub">
+          {isProxy ? selectedSellerName ?? '出品者を選択' : sellerName}
+        </span>
       </header>
 
       <div className="px-4 pb-12 pt-6">
+        {duplicate && (
+          <p className="mb-5 rounded-btn bg-surface-muted px-4 py-3 text-[13px] leading-relaxed text-ink-sub">
+            「{initial?.title}」の内容をコピーしました。内容を確認して出品してください。
+          </p>
+        )}
+
+        {/* 代理出品: 出品者の選択 */}
+        {isProxy && (
+          <div className="mb-7 border-b border-hairline pb-6.5">
+            <h2 className={`${sectionTitle} mb-1`}>出品者</h2>
+            <p className="mb-3.5 text-[13px] leading-relaxed text-ink-sub">
+              運営として代理で出品します。選んだ事業者の出品として公開されます。
+            </p>
+            {sellerOptions.length > 0 ? (
+              <select
+                value={sellerId}
+                onChange={(e) => setSellerId(e.target.value)}
+                aria-label="出品者"
+                className={`${inputClass} px-2.5`}
+              >
+                <option value="">選択してください</option>
+                {sellerOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.companyName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-[13px] text-ink-sub">
+                事業者が登録されていません。
+                <a href="/admin/sellers/new" className="font-semibold text-ink underline">
+                  事業者を追加
+                </a>
+                してください。
+              </p>
+            )}
+          </div>
+        )}
+
         {/* 3Dモデル（任意） */}
         <h2 className={sectionTitle}>3Dモデル（任意）</h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-ink-sub">
@@ -848,7 +945,7 @@ export function UploadForm({ sellerName, initial }: Props) {
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setShape(s)}
+                  onClick={() => changeShape(s)}
                   className={`h-12 flex-1 rounded-btn border text-[14px] font-semibold transition-colors ${
                     active
                       ? 'border-ink bg-ink text-surface'
@@ -867,7 +964,7 @@ export function UploadForm({ sellerName, initial }: Props) {
           <div className={sectionClass}>
             <h2 className={`${sectionTitle} mb-1`}>寸法・在庫・価格パターン</h2>
             <p className="mb-4 text-[13px] leading-relaxed text-ink-sub">
-              厚み・幅・長さの違うパターンを複数登録できます。在庫・価格はパターンごとに設定します。
+              長さ・幅・厚みの違うパターンを複数登録できます。在庫・価格はパターンごとに設定します。
             </p>
 
             <div className="flex flex-col gap-3.5">
@@ -895,8 +992,8 @@ export function UploadForm({ sellerName, initial }: Props) {
 
                   <div className="grid grid-cols-3 gap-2">
                     {([
-                      ['長手（mm）', 'lengthMm', '2000'],
-                      ['短手（mm）', 'widthMm', '180'],
+                      ['長さ（mm）', 'lengthMm', '2000'],
+                      ['幅（mm）', 'widthMm', '180'],
                       ['厚み（mm）', 'thicknessMm', '20'],
                     ] as const).map(([lab, key, ph]) => (
                       <span key={key} className="block">
@@ -915,7 +1012,7 @@ export function UploadForm({ sellerName, initial }: Props) {
 
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <span className="block">
-                      <label className="mb-1.5 block text-[12px] font-medium text-ink-sub">在庫本数</label>
+                      <label className="mb-1.5 block text-[12px] font-medium text-ink-sub">在庫枚数</label>
                       <input
                         type="number"
                         inputMode="numeric"
@@ -927,7 +1024,7 @@ export function UploadForm({ sellerName, initial }: Props) {
                     </span>
                     <span className="block">
                       <label className="mb-1.5 block text-[12px] font-medium text-ink-sub">
-                        価格（{v.priceUnit === 'per_m3' ? '¥/㎥' : '¥/本'}）
+                        価格（{v.priceUnit === 'per_m3' ? '¥/㎥' : '¥/枚'}）
                       </label>
                       <input
                         type="number"
@@ -955,7 +1052,7 @@ export function UploadForm({ sellerName, initial }: Props) {
                               : 'border-border-strong bg-surface text-ink hover:bg-surface-muted'
                           }`}
                         >
-                          {u === 'per_m3' ? '㎥単価' : '本単価'}
+                          {u === 'per_m3' ? '㎥単価' : '枚単価'}
                         </button>
                       );
                     })}
@@ -969,7 +1066,7 @@ export function UploadForm({ sellerName, initial }: Props) {
                       type="text"
                       value={v.label}
                       onChange={(e) => updateVariant(i, { label: e.target.value })}
-                      placeholder="例：厚20タイプ（未入力なら寸法を表示）"
+                      placeholder="例：幅広タイプ（未入力なら寸法を表示）"
                       className={`${inputClass} px-3`}
                     />
                   </div>
@@ -1015,7 +1112,7 @@ export function UploadForm({ sellerName, initial }: Props) {
             type="text"
             value={minUnitLabel}
             onChange={(e) => setMinUnitLabel(e.target.value)}
-            placeholder="1本からOK"
+            placeholder={defaultMinUnitLabel(shape)}
             className={inputClass}
           />
         </div>

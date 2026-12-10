@@ -3,7 +3,11 @@ import Base from '@/layouts/Base.astro';
 import { getSession } from '@/lib/server/session';
 import { getData } from '@/lib/server/data';
 import { canEditListing } from '@/lib/permissions';
-import { UploadForm, type UploadFormInitial } from '@/components/sell/UploadForm';
+import {
+  UploadForm,
+  toUploadFormInitial,
+  type UploadFormInitial,
+} from '@/components/sell/UploadForm';
 
 export const prerender = false;
 
@@ -13,6 +17,8 @@ const user = session.user;
 const { id } = Astro.params;
 
 let initial: UploadFormInitial | null = null;
+// admin が他社の出品を編集するときも、表示するのはその出品の出品者名。
+let sellerName = '';
 let denied: 'login' | 'role' | 'notfound' | 'forbidden' | null = null;
 
 if (!user) {
@@ -26,29 +32,8 @@ if (!user) {
   } else if (!canEditListing(user, listing)) {
     denied = 'forbidden';
   } else {
-    initial = {
-      id: listing.id,
-      title: listing.title,
-      species: listing.species,
-      shape: listing.shape,
-      lengthMm: listing.lengthMm,
-      widthMm: listing.widthMm,
-      thicknessMm: listing.thicknessMm,
-      stock: listing.stock,
-      price: listing.price,
-      variants: listing.variants,
-      minUnitLabel: listing.minUnitLabel,
-      description: listing.description,
-      moisture: listing.moisture,
-      dryness: listing.dryness,
-      heartwood: listing.heartwood,
-      knots: listing.knots,
-      modelUrl: listing.modelUrl,
-      modelFormat: listing.modelFormat,
-      modelOrientation: listing.modelOrientation,
-      modelPosterUrl: listing.modelPosterUrl,
-      photos: listing.photos,
-    };
+    initial = toUploadFormInitial(listing);
+    sellerName = listing.seller.companyName;
   }
 }
 ---
@@ -57,7 +42,7 @@ if (!user) {
   initial && user ? (
     <Base title="出品を編集" header={false}>
       <div class="mx-auto max-w-[560px]">
-        <UploadForm sellerName={user.name} initial={initial} client:load />
+        <UploadForm sellerName={sellerName} initial={initial} client:load />
       </div>
     </Base>
   ) : (

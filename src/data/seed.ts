@@ -1,4 +1,5 @@
-import type { Listing, ListingVariant, Seller } from '@/lib/types';
+import type { Listing, ListingVariant, Place, Seller } from '@/lib/types';
+import { mirrorFromVariants } from '@/lib/format';
 
 // ===== 出品者3社（伊那谷に分散） =====
 
@@ -12,6 +13,12 @@ export const seedSellers: Seller[] = [
     lat: 35.827,
     lng: 137.9536,
     bio: '伊那市の製材所。地域材を一本ずつ大切に挽いています。',
+    catchCopy: '一本ずつ、\n木の声を聞いて挽く。',
+    trade: '製材',
+    localWood: '山から出てきた丸太は、一本ごとに曲がりも節も違います。その違いを読んで、いちばん生きる板に挽くのが製材所の仕事だと考えています。',
+    businessHours: '平日 8:00–17:00（土日祝は休み）',
+    websiteUrl: 'https://example.com/',
+    instagramUrl: 'https://www.instagram.com/',
   },
   {
     id: 'seller-inarinsan',
@@ -22,6 +29,11 @@ export const seedSellers: Seller[] = [
     lat: 35.7286,
     lng: 137.9339,
     bio: '駒ヶ根市の森林組合。曲がり材・端材も価値ある資源として扱います。',
+    catchCopy: '曲がりも端材も、\n山の恵み。',
+    trade: '林業',
+    localWood: 'まっすぐな材だけが木ではありません。曲がった幹や短い端材にも、使いみちを見つけてくれる人がいます。',
+    businessHours: '平日 8:30–17:00',
+    websiteUrl: 'https://example.com/',
   },
   {
     id: 'seller-tenryu',
@@ -32,6 +44,10 @@ export const seedSellers: Seller[] = [
     lat: 35.5147,
     lng: 137.8217,
     bio: '飯田市の材木屋。銘木から日常使いの材まで幅広く。',
+    catchCopy: 'この谷の木を、\n暮らしのそばへ。',
+    trade: '材木店',
+    instagramUrl: 'https://www.instagram.com/',
+    facebookUrl: 'https://www.facebook.com/',
   },
 ];
 
@@ -91,7 +107,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 13,
     price: 80000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description:
       '緻密で硬く、上品な光沢のある樺材です。家具や床材におすすめ。よく乾燥しています。',
@@ -114,7 +130,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 13,
     price: 20000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description: '赤褐色の力強い木目が魅力。デッキ材や構造材に。',
     moisture: '15%',
@@ -134,7 +150,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 8,
     price: 20000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description: '粘りがあり梁・桁に向く赤松。脂の乗った艶やかな表情。',
     photos: photos('akamatsu'),
@@ -149,7 +165,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 1,
     price: 2000,
     priceUnit: 'per_item',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '一点物',
     status: 'published',
     description:
       '四方に枝分かれした珍しい又木。彫刻やオブジェ素材に。3Dスキャンで形そのものを確認できます。',
@@ -172,7 +188,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 20,
     price: 15000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description: '軽くて加工しやすい天竜杉。内装・建具に幅広く。',
     moisture: '18%',
@@ -193,7 +209,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 6,
     price: 35000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description: '淡黄白の美しい肌目と芳香。柱・造作の定番。',
     moisture: '14%',
@@ -213,7 +229,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 4,
     price: 60000,
     priceUnit: 'per_m3',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '1枚からOK',
     status: 'published',
     description: '耐久性に優れた黄褐色のクリ材。土台・家具・テーブル天板に。',
     heartwood: '赤身主体',
@@ -230,7 +246,7 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
     stock: 1,
     price: 8000,
     priceUnit: 'per_item',
-    minUnitLabel: '1本からOK',
+    minUnitLabel: '一点物',
     status: 'published',
     description:
       '大きく湾曲したナラの一点物。アーチや脚物の素材に。3Dスキャンで曲線を確認できます。',
@@ -264,12 +280,27 @@ const seedListingsRaw: Omit<Listing, 'variants'>[] = [
   },
 ];
 
+// 複数パターンの確認用（価格帯・寸法の範囲表示）。
+const SEED_MULTI_VARIANTS: Record<string, Omit<ListingVariant, 'id' | 'sort'>[]> = {
+  sugi: [
+    { lengthMm: 3000, widthMm: 120, thicknessMm: 30, stock: 20, price: 15000, priceUnit: 'per_m3' },
+    { lengthMm: 2000, widthMm: 90, thicknessMm: 24, stock: 12, price: 12000, priceUnit: 'per_m3' },
+    { lengthMm: 4000, widthMm: 150, thicknessMm: 30, stock: 6, price: 18000, priceUnit: 'per_m3' },
+  ],
+};
+
 // sawn は単寸法から 1パターン（sort=0）を補完。irregular は空配列。
 export const seedListings: Listing[] = seedListingsRaw.map((l) => {
+  const multi = SEED_MULTI_VARIANTS[l.id];
+  if (multi) {
+    const variants: ListingVariant[] = multi.map((v, i) => ({ ...v, id: `${l.id}-v${i}`, sort: i }));
+    return { ...l, ...mirrorFromVariants(variants), variants };
+  }
   const variants: ListingVariant[] =
     l.shape === 'sawn' && l.lengthMm && l.widthMm && l.thicknessMm
       ? [
           {
+            id: `${l.id}-v0`,
             lengthMm: l.lengthMm,
             widthMm: l.widthMm,
             thicknessMm: l.thicknessMm,
@@ -282,3 +313,28 @@ export const seedListings: Listing[] = seedListingsRaw.map((l) => {
       : [];
   return { ...l, variants };
 });
+
+// ===== 地図に載せる場所（mock 専用のサンプル。実在の店舗ではない） =====
+export const seedPlaces: Place[] = [
+  {
+    id: 'place-sample-cafe',
+    name: '（サンプル）木のカフェ',
+    kind: 'shop',
+    description: 'カウンターに地域のクリ材を使ったカフェのサンプルです。',
+    locationLabel: '長野県伊那市',
+    lat: 35.84,
+    lng: 137.97,
+    url: 'https://example.com/',
+    published: true,
+  },
+  {
+    id: 'place-sample-maker',
+    name: '（サンプル）家具工房',
+    kind: 'maker',
+    description: '地域の広葉樹で家具をつくる工房のサンプルです。',
+    locationLabel: '長野県駒ヶ根市',
+    lat: 35.75,
+    lng: 137.9,
+    published: true,
+  },
+];

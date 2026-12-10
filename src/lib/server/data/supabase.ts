@@ -4,8 +4,14 @@ import type {
   ListingPhoto,
   ListingVariant,
   ListingWithSeller,
+  MaterialInquiry,
+  Place,
+  PlaceInput,
+  PlaceKind,
   PurchaseRequest,
   Seller,
+  SellerAccount,
+  SellerProfileInput,
   Shape,
   ListingStatus,
   PriceUnit,
@@ -13,7 +19,13 @@ import type {
 } from '@/lib/types';
 import { normalizeOrientation } from '@/lib/modelOrientation';
 import { mirrorFromVariants } from '@/lib/format';
-import type { DataLayer, CreateListingInput, UpdateListingInput, CreatePurchaseRequestInput } from './types';
+import {
+  DataConflictError,
+  type DataLayer,
+  type CreateListingInput,
+  type UpdateListingInput,
+  type CreatePurchaseRequestInput,
+} from './types';
 import type { RuntimeEnv } from './index';
 
 // ===== Supabase データ層（本実装） =====
@@ -51,7 +63,28 @@ interface ProfileRow {
   lat: number | null;
   lng: number | null;
   bio: string | null;
+  // 0006 で追加した列。未適用の環境では行に含まれないので任意にしておく。
+  catch_copy?: string | null;
+  trade?: string | null;
+  local_wood?: string | null;
+  business_hours?: string | null;
+  website_url?: string | null;
+  instagram_url?: string | null;
+  facebook_url?: string | null;
   display_name: string | null;
+  contact_email?: string | null;
+}
+
+interface PlaceRow {
+  id: string;
+  name: string;
+  kind: PlaceKind;
+  description: string | null;
+  location_label: string | null;
+  lat: number;
+  lng: number;
+  url: string | null;
+  published: boolean;
 }
 
 interface ListingRow {
@@ -104,7 +137,81 @@ function toSeller(row: ProfileRow): Seller {
     lat: row.lat ?? 0,
     lng: row.lng ?? 0,
     bio: row.bio ?? undefined,
+    catchCopy: row.catch_copy ?? undefined,
+    trade: row.trade ?? undefined,
+    localWood: row.local_wood ?? undefined,
+    businessHours: row.business_hours ?? undefined,
+    websiteUrl: row.website_url ?? undefined,
+    instagramUrl: row.instagram_url ?? undefined,
+    facebookUrl: row.facebook_url ?? undefined,
   };
+}
+
+function toSellerAccount(row: ProfileRow): SellerAccount {
+  return { ...toSeller(row), contactEmail: row.contact_email ?? '' };
+}
+
+function toPlace(row: PlaceRow): Place {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    description: row.description ?? undefined,
+    locationLabel: row.location_label ?? undefined,
+    lat: row.lat,
+    lng: row.lng,
+    url: row.url ?? undefined,
+    published: row.published,
+  };
+}
+
+function placeColumns(input: PlaceInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    kind: input.kind,
+    description: input.description ?? null,
+    location_label: input.locationLabel ?? null,
+    lat: input.lat,
+    lng: input.lng,
+    url: input.url ?? null,
+    published: input.published,
+  };
+}
+
+/** 出品者プロフィールの列（role はここでは変更しない）。 */
+function sellerColumns(input: SellerProfileInput): Record<string, unknown> {
+  return {
+    company_name: input.companyName,
+    short_label: input.shortLabel,
+    avatar_color: input.avatarColor,
+    location_label: input.locationLabel,
+    lat: input.lat,
+    lng: input.lng,
+    bio: input.bio ?? null,
+    catch_copy: input.catchCopy ?? null,
+    trade: input.trade ?? null,
+    local_wood: input.localWood ?? null,
+    business_hours: input.businessHours ?? null,
+    website_url: input.websiteUrl ?? null,
+    instagram_url: input.instagramUrl ?? null,
+    facebook_url: input.facebookUrl ?? null,
+    contact_email: input.contactEmail,
+  };
+}
+
+/** auth.users をメールアドレスで引く（管理 API に検索が無いのでページを順に見る）。 */
+async function findAuthUserIdByEmail(
+  client: SupabaseClient,
+  email: string
+): Promise<string | null> {
+  const perPage = 1000;
+  for (let page = 1; ; page++) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`auth ユーザー取得失敗: ${error.message}`);
+    const hit = data.users.find((u) => u.email?.toLowerCase() === email);
+    if (hit) return hit.id;
+    if (data.users.length < perPage) return null;
+  }
 }
 
 function toPhotos(rows?: { url: string; is_main: boolean; sort: number }[]): ListingPhoto[] {
@@ -204,6 +311,74 @@ export function createSupabaseDataLayer(env?: RuntimeEnv): DataLayer {
     const { data, error } = await client.from('profiles').select('*').eq('id', id).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? toSeller(data as ProfileRow) : null;
+  },
+
+  async getSellerAccounts() {
+    const { data, error } = await client
+      .from('profiles')
+      .select('*')
+      .eq('role', 'seller')
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data as ProfileRow[]).map(toSellerAccount);
+  },
+
+  async getSellerAccount(id) {
+    const { data, error } = await client
+      .from('profiles')
+      .select('*')
+      .eq('id', id)
+      .eq('role', 'seller')
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? toSellerAccount(data as ProfileRow) : null;
+  },
+
+  async createSeller(input) {
+    const email = input.contactEmail.toLowerCase();
+    // 既存アカウントがあれば流用する。無ければ作る（作成時の trigger が profiles 行を用意する）。
+    // パスワードは設定しない。本人は Google ログインかパスワード再設定で入れる。
+    let userId = await findAuthUserIdByEmail(client, email);
+    if (!userId) {
+      const { data, error } = await client.auth.admin.createUser({ email, email_confirm: true });
+      if (error) throw new Error(`アカウント作成失敗: ${error.message}`);
+      userId = data.user.id;
+    }
+
+    const { data: profile, error: profileError } = await client
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+    if (profileError) throw new Error(profileError.message);
+    const role = (profile as { role: string } | null)?.role;
+    if (role === 'seller') {
+      throw new DataConflictError('このメールアドレスの事業者は既に登録されています。');
+    }
+    if (role === 'admin') {
+      throw new DataConflictError('このメールアドレスは管理者のため事業者にできません。');
+    }
+
+    const { data, error } = await client
+      .from('profiles')
+      .update({ ...sellerColumns(input), role: 'seller' })
+      .eq('id', userId)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    return toSellerAccount(data as ProfileRow);
+  },
+
+  async updateSeller(id, input) {
+    const { data, error } = await client
+      .from('profiles')
+      .update(sellerColumns(input))
+      .eq('id', id)
+      .eq('role', 'seller')
+      .select('*')
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? toSellerAccount(data as ProfileRow) : null;
   },
 
   async getListings(filter, sort) {
@@ -372,6 +547,29 @@ export function createSupabaseDataLayer(env?: RuntimeEnv): DataLayer {
     return true;
   },
 
+  async updateVariantStocks(listingId, stocks) {
+    const listing = await layer.getListing(listingId);
+    if (!listing) return null;
+    // パターン id を維持するため、差し替えず在庫列だけを更新する。
+    const byId = new Map(stocks.map((s) => [s.variantId, s.stock]));
+    const targets = listing.variants.filter((v) => v.id && byId.has(v.id));
+    for (const v of targets) {
+      const { error } = await client
+        .from('listing_variants')
+        .update({ stock: byId.get(v.id!)! })
+        .eq('id', v.id!)
+        .eq('listing_id', listingId);
+      if (error) throw new Error(`listing_variants 更新失敗: ${error.message}`);
+    }
+    const total = listing.variants.reduce(
+      (sum, v) => sum + (v.id && byId.has(v.id) ? byId.get(v.id)! : v.stock),
+      0
+    );
+    const { error } = await client.from('listings').update({ stock: total }).eq('id', listingId);
+    if (error) throw new Error(error.message);
+    return layer.getListing(listingId);
+  },
+
   async toggleFavorite(userId, listingId) {
     const { data, error } = await client
       .from('favorites')
@@ -473,6 +671,63 @@ export function createSupabaseDataLayer(env?: RuntimeEnv): DataLayer {
       companyName: row.company_name ?? '',
       contactEmail: row.contact_email ?? '',
     };
+  },
+
+  async getAllPlaces() {
+    const { data, error } = await client
+      .from('places')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as PlaceRow[]).map(toPlace);
+  },
+
+  async createPlace(input) {
+    const { data, error } = await client
+      .from('places')
+      .insert(placeColumns(input))
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    return toPlace(data as PlaceRow);
+  },
+
+  async updatePlace(id, input) {
+    const { data, error } = await client
+      .from('places')
+      .update(placeColumns(input))
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? toPlace(data as PlaceRow) : null;
+  },
+
+  async deletePlace(id) {
+    const { error } = await client.from('places').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return true;
+  },
+
+  async createMaterialInquiry(input) {
+    const { data, error } = await client
+      .from('material_inquiries')
+      .insert({
+        name: input.name,
+        email: input.email,
+        company: input.company ?? null,
+        species: input.species ?? null,
+        dimensions: input.dimensions ?? null,
+        quantity: input.quantity ?? null,
+        timing: input.timing ?? null,
+        details: input.details ?? null,
+        user_id: input.userId ?? null,
+      })
+      .select('id, created_at')
+      .single();
+    if (error) throw new Error(error.message);
+    const row = data as { id: string; created_at: string };
+    return { ...input, id: row.id, createdAt: row.created_at } satisfies MaterialInquiry;
   },
   };
   return layer;
