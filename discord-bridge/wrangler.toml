@@ -1,0 +1,27 @@
+# ドバドバ Discord 中継（Cloudflare Worker）
+# デプロイ: cd discord-bridge && npx wrangler deploy
+# 秘密の値は wrangler secret put <NAME> で入れる（README 参照）。ここには書かない。
+name = "dobadoba-discord-bridge"
+main = "src/index.ts"
+compatibility_date = "2025-05-05"
+
+# 毎朝 8:00 JST（= 23:00 UTC）にクレジット残量を投稿
+[triggers]
+crons = ["0 23 * * *"]
+
+# クレジットの基準残高・購入記録の置き場
+# 作成: npx wrangler kv namespace create CREDIT_KV → 出てきた id をここに書く
+[[kv_namespaces]]
+binding = "CREDIT_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+GITHUB_OWNER = "sorashin"
+GITHUB_REPO = "dobadoba"
+ISSUE_LABEL = "claude"
+# Discord の ID は「開発者モード」をオンにして右クリック →「ID をコピー」で取れる
+ALLOWED_GUILD_ID = ""
+ALLOWED_CHANNEL_IDS = ""      # 依頼を受け付けるチャンネル（カンマ区切り）
+ALLOWED_ROLE_IDS = ""         # 依頼できるロール（カンマ区切り）
+CREDIT_ADMIN_ROLE_IDS = ""    # 残高の登録・購入の記録ができるロール（カンマ区切り）
+CREDIT_WARN_USD = "10"        # 残量がこれを下回ったら警告

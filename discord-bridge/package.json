@@ -1,0 +1,17 @@
+{
+  "name": "dobadoba-discord-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "register-commands": "node scripts/register-commands.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250505.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.14.0"
+  }
+}

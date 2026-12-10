@@ -1,0 +1,137 @@
+name: Preview
+
+# PR check が通ったら、
+#   1. staging を本番と同期（個人情報はマスク）
+#   2. PR で増えた migration を staging に適用
+#   3. staging につないだプレビューを Cloudflare Pages に出して、URL を PR と Discord に知らせる
+#
+# workflow_run で起動するので、このファイルは常に main 側の定義で動く。
+# PR のブランチでワークフローを書き換えても、鍵の扱いは変えられない。
+on:
+  workflow_run:
+    workflows: [PR check]
+    types: [completed]
+
+# staging を使うワークフローは1本ずつ（claude.yml と同じグループ）
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    uses: ./.github/workflows/sync-staging.yml
+    secrets: inherit
+
+  preview:
+    needs: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ops
+    permissions:
+      contents: read
+      deployments: write
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      # main の migration は同期で適用済み。ここでは PR で増えた migration だけが入る
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Apply PR migrations to staging
+        run: supabase db push --db-url "$STAGING_DB_URL"
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build (staging)
+        run: yarn build
+        env:
+          DATA_MODE: supabase
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+
+      - name: Branch alias
+        id: alias
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "name=pr-${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=$(printf '%s' "$HEAD_BRANCH" | tr -c 'a-zA-Z0-9-' '-' | cut -c1-28)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # main 以外のブランチ名で出すと Pages の「プレビュー」になる（本番には出ない）
+      - name: Deploy preview
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name zaimoku-center --branch ${{ steps.alias.outputs.name }} --commit-hash ${{ github.event.workflow_run.head_sha }}
+
+      - name: Comment on PR
+        if: env.PR_NUMBER != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.pages-deployment-alias-url || steps.deploy.outputs.deployment-url }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$(cat <<EOF
+          ### プレビュー（staging）
+          ${URL}
+
+          - DB は staging（本番を同期して個人情報をマスクしたもの）です。ここで何をしても本番には影響しません
+          - テスト用ログイン: \`staging-admin@staging.invalid\` / \`staging-seller@staging.invalid\` / \`staging-buyer@staging.invalid\`（パスワードは管理者に確認）
+          - 次の作業で staging は同期し直されるので、ここで作ったデータは消えます
+          EOF
+          )"
+
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          URL: ${{ steps.deploy.outputs.pages-deployment-alias-url || steps.deploy.outputs.deployment-url }}
+          PR_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ env.PR_NUMBER }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          body="PR: [${TITLE}](${PR_URL})"$'\n'"プレビュー: ${URL}"$'\n'"問題なければ PR を merge すると、承認のあと本番へ反映されます。"
+          bash .github/scripts/discord-notify.sh "👀 プレビューができました" "$body" info
+
+  notify-failure:
+    needs: [sync, preview]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="「${TITLE}」の staging 同期かプレビューに失敗しました。[実行ログ](${RUN_URL})"
+          bash .github/scripts/discord-notify.sh "❌ プレビューを出せませんでした" "$body" ng

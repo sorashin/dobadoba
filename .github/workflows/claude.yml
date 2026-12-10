@@ -1,0 +1,147 @@
+name: Claude
+
+# Discord → Issue（ラベル claude）で依頼を受けて、Claude Code が作業する。
+#   - Issue にラベル claude が付いたとき
+#   - Issue / PR に「@claude」とコメントしたとき（修正の追加依頼など）
+# 作業前に staging を本番と同期する（sync-staging.yml）。
+# Claude はブランチを作って push するところまで。PR を作って merge するのは人。
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+# issues / issue_comment で起動するワークフローは、常に main 側の定義で動く。
+# staging を使うワークフロー（preview.yml も）は1本ずつ順番に動かす。
+# ※ GitHub の仕様で、順番待ちは1本しか持てない。待ちが上書きされた依頼は
+#   notify-cancelled.yml が Discord に「再依頼してください」と知らせる。
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'claude') ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') &&
+       github.event.comment.user.type != 'Bot')
+    uses: ./.github/workflows/sync-staging.yml
+    secrets: inherit
+
+  # staging の同期に失敗したら、Claude は動かさずに知らせる
+  sync-failed:
+    needs: sync
+    if: failure() && needs.sync.result == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="依頼: [${ISSUE_TITLE}](${ISSUE_URL})"$'\n'"staging の同期に失敗したので作業していません。[実行ログ](${RUN_URL})"
+          bash .github/scripts/discord-notify.sh "⚠️ staging の同期に失敗しました" "$body" ng
+
+  claude:
+    needs: sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # ANTHROPIC_API_KEY と STAGING_DB_URL はこの environment に置く（main からしか使えない設定にする）
+    environment: ops
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        env:
+          # 自分で確認するとき用。DB を触らない mock モードで yarn check / build する
+          DATA_MODE: mock
+          # マスク済みの staging（本番ではない）。中身を調べるときに psql で使う
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Discord 中継用の GitHub App だけが Issue を作って起動できる（'*' にはしない）
+          allowed_bots: ${{ vars.DISCORD_BRIDGE_BOT }}
+          track_progress: true
+          claude_args: >-
+            --max-turns 80
+            --allowedTools "Bash(yarn install:*),Bash(yarn check),Bash(yarn build),Bash(psql:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(find:*)"
+
+      # ---- Discord への結果通知 ----
+      - name: Collect result
+        if: always()
+        id: result
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          cost=""
+          if [[ -n "$EXEC_FILE" && -f "$EXEC_FILE" ]]; then
+            cost=$(jq -s -r 'flatten | map(select(.type? == "result")) | last | .total_cost_usd // empty' "$EXEC_FILE" 2>/dev/null || true)
+          fi
+          if [[ -n "$cost" ]]; then
+            printf 'cost=$%.2f\n' "$cost" >> "$GITHUB_OUTPUT"
+          else
+            echo "cost=不明" >> "$GITHUB_OUTPUT"
+          fi
+          # Discord 中継が Issue 本文に埋め込んだ依頼者の ID（<!-- discord-user:123 -->）
+          uid=$(printf '%s' "$ISSUE_BODY" | grep -oE 'discord-user:[0-9]+' | head -1 | cut -d: -f2 || true)
+          echo "uid=$uid" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_MENTION_USER_ID: ${{ steps.result.outputs.uid }}
+          OUTCOME: ${{ steps.claude.outcome }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          COST: ${{ steps.result.outputs.cost }}
+        run: |
+          if [[ "$OUTCOME" == "success" ]]; then
+            body="依頼: [${ISSUE_TITLE}](${ISSUE_URL})"
+            if [[ -n "$BRANCH" ]]; then
+              body+=$'\n'"ブランチ: \`${BRANCH}\`"
+              body+=$'\n'"→ [PR を作る](${REPO_URL}/compare/main...${BRANCH}?expand=1)（作るとプレビューが出ます）"
+            else
+              body+=$'\n'"変更はありません（回答は Issue のコメントを見てください）"
+            fi
+            body+=$'\n'"今回のコスト: ${COST}　｜　[実行ログ](${RUN_URL})"
+            bash .github/scripts/discord-notify.sh "✅ Claude の作業が終わりました" "$body" ok
+          else
+            body="依頼: [${ISSUE_TITLE}](${ISSUE_URL})"$'\n'"今回のコスト: ${COST}　｜　[実行ログ](${RUN_URL})"
+            bash .github/scripts/discord-notify.sh "⚠️ Claude の作業が失敗しました" "$body" ng
+          fi
