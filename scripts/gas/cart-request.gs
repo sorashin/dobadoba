@@ -6,12 +6,18 @@
  *   2. スプレッドシートに1リクエスト＝複数行で蓄積する
  *   3. 運営の指定アドレスへメールを送る（購入者の基本情報・受取方法・用途を含む）
  *   4. 購入者へ「リクエストを承りました」自動返信メールを送る
+ *   5. 欲しい材の問い合わせ（type: 'material_inquiry'）を別シートに蓄積し、運営へ通知する
  *
  * メールはいずれも GAS の MailApp（Resend・ドメイン認証不要）。
  * セットアップ手順は同ディレクトリの README.md を参照。
  */
 
 var SHEET_NAME_DEFAULT = 'purchase_requests';
+var INQUIRY_SHEET_NAME_DEFAULT = 'material_inquiries';
+var INQUIRY_HEADERS = [
+  '受信日時', '問い合わせID', '氏名', 'メール', '会社名',
+  '樹種', '寸法', '数量', '希望時期', '用途・詳細',
+];
 var HEADERS = [
   '受信日時', 'リクエストID', '購入者名', '購入者ID',
   'メール', '種別', '会社名', '受取方法', '配送先', '用途',
@@ -27,6 +33,13 @@ function doPost(e) {
     var expected = props.getProperty('SHARED_TOKEN');
     if (expected && body.token !== expected) {
       return jsonOutput({ ok: false, error: 'unauthorized' });
+    }
+
+    // 欲しい材の問い合わせ（カートとは別のシートに蓄積し、運営へ通知する）。
+    if (body.type === 'material_inquiry') {
+      appendInquiryRow_(props, new Date(), body);
+      sendInquiryMail_(props, body);
+      return jsonOutput({ ok: true });
     }
 
     var items = body.items || [];
@@ -54,7 +67,7 @@ function orgTypeLabel_(v) {
 
 /** 受取方法コードを日本語ラベルへ。 */
 function deliveryLabel_(v) {
-  return v === 'pickup' ? '現地受け取り' : v === 'delivery' ? '配達希望' : '';
+  return v === 'pickup' ? '現地受け取り' : v === 'delivery' ? '配送を相談' : '';
 }
 
 /** 配送先住所を1行文字列に整形（無ければ空文字）。 */
@@ -195,6 +208,82 @@ function sendBuyerMail_(props, body, items, requestId) {
   // 運営宛先があれば返信先に設定（購入者の返信が運営に届く）。
   var notify = props.getProperty('NOTIFY_EMAIL');
   if (notify) options.replyTo = notify;
+
+  MailApp.sendEmail(options);
+}
+
+/**
+ * 公開フォームの入力をセルに入れる前に無害化する。
+ * = + - @ で始まる文字列はスプレッドシートが数式として解釈するので、先頭に ' を付けて文字列にする。
+ */
+function safeCell_(value) {
+  var s = String(value == null ? '' : value);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+/** 欲しい材の問い合わせを1件＝1行で追記する。 */
+function appendInquiryRow_(props, now, body) {
+  var sheetName = props.getProperty('INQUIRY_SHEET_NAME') || INQUIRY_SHEET_NAME_DEFAULT;
+  var ss = SpreadsheetApp.getActive();
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(INQUIRY_HEADERS);
+    sheet.getRange(1, 1, 1, INQUIRY_HEADERS.length).setFontWeight('bold');
+  }
+  sheet.appendRow([
+    now,
+    safeCell_(body.id),
+    safeCell_(body.name),
+    safeCell_(body.email),
+    safeCell_(body.company),
+    safeCell_(body.species),
+    safeCell_(body.dimensions),
+    safeCell_(body.quantity),
+    safeCell_(body.timing),
+    safeCell_(body.details),
+  ]);
+}
+
+/**
+ * 運営へ欲しい材の問い合わせを通知する。
+ * ログインなしで送れるフォームなので、入力されたアドレスへの自動返信はしない
+ * （第三者のアドレスへメールを送らせる踏み台になるため）。返信は運営が行う。
+ */
+function sendInquiryMail_(props, body) {
+  var to = props.getProperty('NOTIFY_EMAIL');
+  if (!to) return;
+
+  var lines = [];
+  lines.push('伊那森林素材センター ドバドバに、欲しい材の問い合わせが届きました。');
+  lines.push('');
+  lines.push('【探している材】');
+  lines.push('樹種: ' + (body.species || '（未記入）'));
+  lines.push('寸法: ' + (body.dimensions || '（未記入）'));
+  lines.push('数量: ' + (body.quantity || '（未記入）'));
+  lines.push('希望時期: ' + (body.timing || '（未記入）'));
+  if (body.details) {
+    lines.push('');
+    lines.push('【用途・詳細】');
+    lines.push(body.details);
+  }
+  lines.push('');
+  lines.push('────────────────');
+  lines.push('【問い合わせ者】');
+  lines.push('氏名: ' + (body.name || ''));
+  if (body.company) lines.push('会社名: ' + body.company);
+  lines.push('メール: ' + (body.email || ''));
+  lines.push('');
+  lines.push('— 伊那森林素材センター ドバドバ（自動送信）');
+
+  var options = {
+    to: to,
+    subject: '【欲しい材の問い合わせ】' + (body.name || '') + ' 様より',
+    body: lines.join('\n'),
+  };
+  if (body.email) options.replyTo = body.email;
 
   MailApp.sendEmail(options);
 }

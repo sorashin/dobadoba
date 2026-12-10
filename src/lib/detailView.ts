@@ -3,7 +3,9 @@ import {
   canSwitchPriceUnit,
   dimsLabel,
   formatPrice,
+  mmRangeLabel,
   priceUnitLabel,
+  sizeRange,
   timeAgo,
   variantLabel,
   volumePerUnit,
@@ -19,7 +21,7 @@ export interface SpecRow {
 export interface VariantView {
   id: string;
   label: string;
-  /** 寸法サブラベル（例: 厚20×幅180×長2000） */
+  /** 寸法サブラベル（例: 長2,000×幅180×厚20） */
   dimsLabel: string;
   stock: number;
   stockLine: string;
@@ -27,7 +29,7 @@ export interface VariantView {
   priceUnit: PriceUnit;
   priceLabel: string;
   unitLabel: string;
-  /** 概算計算用の1本あたり材積（㎥） */
+  /** 概算計算用の1枚あたり材積（㎥） */
   volumePerUnit: number;
   /** 立米単価⇄1枚あたりの切り替えが可能か（per_m3 かつ材積あり）。 */
   canSwitchUnit: boolean;
@@ -48,9 +50,9 @@ export interface DetailView {
   stock: number;
   price: number;
   priceUnit: PriceUnit;
-  /** 寸法ラベル（sawn: 「2000×150×30mm」、irregular: 空文字） */
+  /** 寸法ラベル（sawn: 「長2,000×幅150×厚30mm」、irregular: 空文字） */
   dimensionLabel: string;
-  /** 概算計算用の1本あたり材積（㎥）。sawn 以外は 0 */
+  /** 概算計算用の1枚あたり材積（㎥）。sawn 以外は 0 */
   volumePerUnit: number;
   /** 立米単価⇄1枚あたりの切り替えが可能か（per_m3 かつ材積あり）。 */
   canSwitchUnit: boolean;
@@ -86,17 +88,23 @@ export function buildSpecRows(listing: ListingWithSeller): SpecRow[] {
   if (listing.shape === 'sawn') {
     const variants = listing.variants;
     if (variants.length > 1) {
-      // 複数パターン: 個別寸法は選択チップ側に委ね、ここでは概要のみ。
+      // 複数パターン: 個別寸法は選択チップ側に委ね、ここでは範囲と合計を示す。
+      const r = sizeRange(listing);
+      if (r) {
+        rows.push({ k: '長さ', v: `${mmRangeLabel(r.lengthMin, r.lengthMax)} mm` });
+        rows.push({ k: '幅', v: `${mmRangeLabel(r.widthMin, r.widthMax)} mm` });
+        rows.push({ k: '厚み', v: `${mmRangeLabel(r.thicknessMin, r.thicknessMax)} mm` });
+      }
       const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
       rows.push({ k: 'パターン数', v: `${variants.length} パターン` });
-      rows.push({ k: '在庫合計', v: `${totalStock} 本` });
+      rows.push({ k: '在庫合計', v: `${totalStock} 枚` });
     } else {
-      if (listing.lengthMm) rows.push({ k: '長手', v: `${listing.lengthMm.toLocaleString('ja-JP')} mm` });
-      if (listing.widthMm) rows.push({ k: '短手', v: `${listing.widthMm.toLocaleString('ja-JP')} mm` });
+      if (listing.lengthMm) rows.push({ k: '長さ', v: `${listing.lengthMm.toLocaleString('ja-JP')} mm` });
+      if (listing.widthMm) rows.push({ k: '幅', v: `${listing.widthMm.toLocaleString('ja-JP')} mm` });
       if (listing.thicknessMm) rows.push({ k: '厚み', v: `${listing.thicknessMm.toLocaleString('ja-JP')} mm` });
       const vol = volumePerUnit(listing);
-      if (vol > 0) rows.push({ k: '材積', v: `約 ${vol.toFixed(4)} ㎥/本` });
-      rows.push({ k: '在庫', v: `${listing.stock} 本` });
+      if (vol > 0) rows.push({ k: '材積', v: `約 ${vol.toFixed(4)} ㎥/枚` });
+      rows.push({ k: '在庫', v: `${listing.stock} 枚` });
     }
   } else {
     rows.push({ k: 'サイズ', v: '3Dスキャン参照' });
@@ -112,7 +120,7 @@ export function buildSpecRows(listing: ListingWithSeller): SpecRow[] {
   return rows;
 }
 
-/** 寸法ラベル（sawn かつ寸法あり: 「2000×150×30mm」、それ以外: 空文字）。 */
+/** 寸法ラベル（sawn かつ寸法あり: 「長2,000×幅150×厚30mm」、それ以外: 空文字）。 */
 function dimensionLabel(listing: ListingWithSeller): string {
   if (
     listing.shape === 'sawn' &&
@@ -120,7 +128,11 @@ function dimensionLabel(listing: ListingWithSeller): string {
     listing.widthMm &&
     listing.thicknessMm
   ) {
-    return `${listing.lengthMm.toLocaleString('ja-JP')}×${listing.widthMm}×${listing.thicknessMm}mm`;
+    return `${dimsLabel({
+      lengthMm: listing.lengthMm,
+      widthMm: listing.widthMm,
+      thicknessMm: listing.thicknessMm,
+    })}mm`;
   }
   return '';
 }
@@ -142,7 +154,7 @@ export function toDetailView(listing: ListingWithSeller): DetailView {
             label: variantLabel(v),
             dimsLabel: dimsLabel(v),
             stock: v.stock,
-            stockLine: `在庫 ${v.stock} 本`,
+            stockLine: `在庫 ${v.stock} 枚`,
             price: v.price,
             priceUnit: v.priceUnit,
             priceLabel: formatPrice(v.price),
@@ -173,7 +185,7 @@ export function toDetailView(listing: ListingWithSeller): DetailView {
     priceLabel: formatPrice(listing.price),
     unitLabel,
     shapeLabel: isSawn ? '製材済み' : '不定形材',
-    stockLine: isSawn ? `在庫 ${listing.stock} 本` : '一点物',
+    stockLine: isSawn ? `在庫 ${listing.stock} 枚` : '一点物',
     minUnitLabel: listing.minUnitLabel,
     postedLabel: timeAgo(listing.postedAt),
     variants: variantViews,

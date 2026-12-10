@@ -59,7 +59,7 @@ export function CartLineItem({ item, onQtyChange, onRemove }: Props) {
         <span className="text-[12px] text-ink-sub">
           {disp.priceLabel}
           {disp.unitLabel} × {item.qty}
-          {isSawn ? '本' : '点'}
+          {isSawn ? '枚' : '点'}
         </span>
 
         <div className="mt-1 flex items-center justify-between">

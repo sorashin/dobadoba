@@ -14,7 +14,17 @@ Resend やドメイン認証は不要（メールは GAS の `MailApp` が Googl
 GAS Web App（doPost）
    ├─ スプレッドシートに 1材＝1行で追記
    └─ MailApp.sendEmail で運営へ通知（複数宛先可）
+
+サイト /api/material-inquiry（欲しい材の問い合わせ）
+   ↓ POST { token, type: 'material_inquiry', name, email, species, dimensions, ... }
+GAS Web App（doPost）
+   ├─ 別シート（既定 material_inquiries）に 1件＝1行で追記
+   └─ 運営へ通知（入力されたアドレスへの自動返信はしない）
 ```
+
+欲しい材の問い合わせはログインなしで送れるので、第三者のアドレスへメールを送らせる踏み台に
+ならないよう自動返信を送らない。公開フォームの入力は、数式として解釈されないよう無害化してから
+シートに書き込む。
 
 ## セットアップ手順
 
@@ -28,6 +38,7 @@ GAS Web App（doPost）
    | `NOTIFY_EMAIL` | 運営の通知先メール。カンマ区切りで複数可（例 `a@x.com, b@y.com`） | 任意（未設定なら運営メールは送らず蓄積のみ） |
    | `SHARED_TOKEN` | サイトの `GAS_WEBHOOK_TOKEN` と同じ任意の文字列（簡易認証用） | 推奨 |
    | `SHEET_NAME` | 書き込み先シート名（既定 `purchase_requests`） | 任意 |
+   | `INQUIRY_SHEET_NAME` | 欲しい材の問い合わせの書き込み先（既定 `material_inquiries`） | 任意 |
    | `SITE_NAME` | 購入者宛メールの差出名（既定 `伊那森林素材センター ドバドバ`） | 任意 |
 
    購入者宛の「リクエストを承りました」自動返信は、サイトのフォームで入力された

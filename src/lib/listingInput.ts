@@ -13,6 +13,11 @@ import { CLASSIFIED_SPECIES } from '@/lib/species';
  */
 export const SPECIES_OPTIONS = [...CLASSIFIED_SPECIES, 'その他'] as const;
 
+/** 最小取引単位の既定ラベル。不定形材は1点ごとの販売なので「枚」にしない。 */
+export function defaultMinUnitLabel(shape: Shape): string {
+  return shape === 'sawn' ? '1枚からOK' : '一点物';
+}
+
 /** フォームから送られてくる生ペイロード（JSON） */
 export interface ListingFormPayload {
   title?: unknown;
@@ -94,7 +99,7 @@ interface VariantsResult {
 
 /**
  * sawn のパターン配列を検証・正規化する。
- * 各パターンは 長手・短手・厚み・在庫・価格 が必須で正の数。価格単位は per_m3|per_item。
+ * 各パターンは 長さ・幅・厚み・価格 が必須で正の数、在庫は 0 以上。価格単位は per_m3|per_item。
  * 後方互換: variants が無い旧フォーム（単一寸法）は payload の単一値から1パターンを生成。
  */
 function normalizeVariants(payload: ListingFormPayload): VariantsResult {
@@ -126,14 +131,14 @@ function normalizeVariants(payload: ListingFormPayload): VariantsResult {
     const widthMm = num(o.widthMm);
     const thicknessMm = num(o.thicknessMm);
     if (!lengthMm || !widthMm || !thicknessMm) {
-      return { ok: false, error: `パターン${i + 1}の寸法（長手・短手・厚み）を入力してください。` };
+      return { ok: false, error: `パターン${i + 1}の寸法（長さ・幅・厚み）を入力してください。` };
     }
     if (lengthMm <= 0 || widthMm <= 0 || thicknessMm <= 0) {
       return { ok: false, error: `パターン${i + 1}の寸法は正の数で入力してください。` };
     }
     const s = num(o.stock);
-    if (!s || s < 1) {
-      return { ok: false, error: `パターン${i + 1}の在庫本数を入力してください。` };
+    if (s === undefined || s < 0) {
+      return { ok: false, error: `パターン${i + 1}の在庫枚数を入力してください。` };
     }
     const p = num(o.price);
     if (p === undefined || p <= 0) {
@@ -200,7 +205,7 @@ export function validateListingPayload(
     price = Math.round(p);
   }
 
-  const minUnitLabel = str(payload.minUnitLabel) || '1本からOK';
+  const minUnitLabel = str(payload.minUnitLabel) || defaultMinUnitLabel(shape);
 
   const modelUrl = str(payload.modelUrl) || undefined;
   let modelFormat: ModelFormat | undefined;

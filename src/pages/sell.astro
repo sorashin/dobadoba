@@ -1,20 +1,51 @@
 ---
 import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
 import { getSession } from '@/lib/server/session';
-import { UploadForm } from '@/components/sell/UploadForm';
+import {
+  UploadForm,
+  toUploadFormInitial,
+  type UploadFormInitial,
+} from '@/components/sell/UploadForm';
+import { canEditListing, canManageListings, isAdmin } from '@/lib/permissions';
 
 export const prerender = false;
 
+const data = getData(Astro.locals.runtime?.env);
 const session = await getSession(Astro);
 const user = session.user;
-const isSeller = user?.role === 'seller';
+const canSell = canManageListings(user);
+
+// 運営は出品者を選んで代理出品する。?seller=<id> で初期選択できる。
+const sellerOptions = isAdmin(user)
+  ? (await data.getSellerAccounts()).map(({ id, companyName }) => ({ id, companyName }))
+  : undefined;
+let initialSellerId = Astro.url.searchParams.get('seller') ?? undefined;
+
+// ?duplicate=<id> で既存の出品を複製して新規出品する（編集できる出品に限る）。
+let duplicateFrom: UploadFormInitial | undefined;
+const duplicateId = Astro.url.searchParams.get('duplicate');
+if (canSell && duplicateId) {
+  const source = await data.getListing(duplicateId);
+  if (source && canEditListing(user, source)) {
+    duplicateFrom = toUploadFormInitial(source);
+    initialSellerId = initialSellerId ?? source.sellerId;
+  }
+}
 ---
 
 {
-  isSeller && user ? (
+  canSell && user ? (
     <Base title="商品を出品" header={false}>
       <div class="mx-auto max-w-[560px]">
-        <UploadForm sellerName={user.name} client:load />
+        <UploadForm
+          sellerName={user.name}
+          initial={duplicateFrom}
+          duplicate={Boolean(duplicateFrom)}
+          sellerOptions={sellerOptions}
+          initialSellerId={initialSellerId}
+          client:load
+        />
       </div>
     </Base>
   ) : (

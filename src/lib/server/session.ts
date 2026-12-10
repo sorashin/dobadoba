@@ -18,6 +18,11 @@ const DEMO_USERS: Record<string, SessionUser> = {
     role: 'seller',
     sellerProfile: { sellerId: 'seller-morimoku' },
   },
+  'admin-demo': {
+    id: 'admin-demo',
+    name: 'デモ運営',
+    role: 'admin',
+  },
 };
 
 export type DemoUserKey = keyof typeof DEMO_USERS;

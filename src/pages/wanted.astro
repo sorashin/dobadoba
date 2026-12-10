@@ -1,0 +1,29 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
+import { getSession } from '@/lib/server/session';
+import { WantedForm } from '@/components/inquiry/WantedForm';
+
+export const prerender = false;
+
+const session = await getSession(Astro);
+const profile = session.user
+  ? await getData(Astro.locals.runtime?.env).getBuyerProfile(session.user.id)
+  : null;
+const defaults = profile
+  ? { name: profile.displayName, company: profile.companyName, email: profile.contactEmail }
+  : null;
+---
+
+<Base
+  title="欲しい材を問い合わせる"
+  description="サイトに載っていない樹種・寸法の地域材を探している方は、伊那森林素材センター ドバドバにご相談ください。"
+>
+  <div class="mx-auto max-w-[560px] px-4 py-8 md:px-6">
+    <h1 class="text-[21px] font-semibold">欲しい材を問い合わせる</h1>
+    <p class="mt-2 text-[14px] leading-relaxed text-ink-sub">
+      サイトに載っていない材も、地域の事業者に在庫があるかもしれません。探している材をお知らせください。ログインは不要です。
+    </p>
+    <WantedForm defaults={defaults} client:load />
+  </div>
+</Base>

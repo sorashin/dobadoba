@@ -1,0 +1,38 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getData } from '@/lib/server/data';
+import { getSession } from '@/lib/server/session';
+import { SellerProfileForm } from '@/components/sell/SellerProfileForm';
+
+export const prerender = false;
+
+const data = getData(Astro.locals.runtime?.env);
+const session = await getSession(Astro);
+const user = session.user;
+
+if (!user) {
+  return Astro.redirect('/login?redirect=/sell/profile');
+}
+
+// 本人のプロフィールのみ。運営は /admin/sellers から編集する。
+const sellerId = user.sellerProfile?.sellerId;
+const account = sellerId ? await data.getSellerAccount(sellerId) : null;
+---
+
+<Base title="事業者情報">
+  <div class="mx-auto max-w-[560px] px-4 py-8 md:px-6">
+    <h1 class="text-[21px] font-semibold">事業者情報</h1>
+    {
+      account ? (
+        <>
+          <p class="mb-6 mt-1.5 text-[13px] text-ink-sub">
+            屋号・所在地・紹介文は商品ページに表示されます。
+          </p>
+          <SellerProfileForm mode="edit" initial={account} backHref="/sell/manage" client:load />
+        </>
+      ) : (
+        <p class="mt-3 text-[14px] text-ink-sub">事業者情報は出品者アカウントのみ利用できます。</p>
+      )
+    }
+  </div>
+</Base>

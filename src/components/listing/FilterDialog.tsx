@@ -34,7 +34,7 @@ const WOOD_OPTIONS: { value: WoodClassFilter; label: string }[] = [
   { value: 'conifer', label: WOOD_CLASS_LABELS.conifer },
 ];
 
-/** 刻み: 長手は 10mm、短手/厚みは 5mm 程度に丸めて操作性を確保。 */
+/** 刻み: 長さは 10mm、幅/厚みは 5mm 程度に丸めて操作性を確保。 */
 function stepFor(domainMax: number): number {
   if (domainMax >= 2000) return 10;
   if (domainMax >= 500) return 5;
@@ -185,13 +185,13 @@ export function FilterDialog({ open, value, sizeDomain, onApply, onClose }: Prop
             <h3 className="mb-2 text-[13px] font-semibold text-ink-sub">サイズ（mm）</h3>
             <div className="flex flex-col gap-4">
               <SizeRow
-                label="長手"
+                label="長さ"
                 value={draft.length}
                 domain={sizeDomain.length}
                 onChange={(length) => setDraft((d) => ({ ...d, length }))}
               />
               <SizeRow
-                label="短手"
+                label="幅"
                 value={draft.width}
                 domain={sizeDomain.width}
                 onChange={(width) => setDraft((d) => ({ ...d, width }))}

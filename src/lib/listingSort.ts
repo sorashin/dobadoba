@@ -2,6 +2,7 @@
 // 価格・樹種50音・新着の各順で ListingCardView を並べ替える。
 
 import type { ListingCardView } from './listingView';
+import { priceBounds, type PriceDisplayMode } from './format';
 
 /** 並び替えキー。 */
 export type SortKey =
@@ -37,8 +38,14 @@ function postedTime(item: ListingCardView): number {
 /**
  * カード配列を指定キーで並べ替えた新配列を返す（元配列は変更しない）。
  * 主キーが同値のときは新着順（新→古）を副キーにして安定した表示にする。
+ * 価格順は画面の表示モードに揃え、価格帯は安い順=下限・高い順=上限で比べる。
  */
-export function sortListings(items: ListingCardView[], key: SortKey): ListingCardView[] {
+export function sortListings(
+  items: ListingCardView[],
+  key: SortKey,
+  priceMode: PriceDisplayMode = 'piece'
+): ListingCardView[] {
+  const bounds = (item: ListingCardView) => priceBounds(item.priceOptions, priceMode);
   const byNewest = (a: ListingCardView, b: ListingCardView) => postedTime(b) - postedTime(a);
   const list = [...items];
   switch (key) {
@@ -47,9 +54,9 @@ export function sortListings(items: ListingCardView[], key: SortKey): ListingCar
     case 'oldest':
       return list.sort((a, b) => postedTime(a) - postedTime(b));
     case 'price_desc':
-      return list.sort((a, b) => b.price - a.price || byNewest(a, b));
+      return list.sort((a, b) => bounds(b).max - bounds(a).max || byNewest(a, b));
     case 'price_asc':
-      return list.sort((a, b) => a.price - b.price || byNewest(a, b));
+      return list.sort((a, b) => bounds(a).min - bounds(b).min || byNewest(a, b));
     case 'species_kana':
       return list.sort((a, b) => compareSpecies(a, b) || byNewest(a, b));
     default:

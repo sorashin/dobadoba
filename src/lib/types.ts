@@ -21,9 +21,90 @@ export interface Seller {
   locationLabel: string;
   lat: number;
   lng: number;
-  /** 出品者紹介（任意） */
+  /** 出品者紹介・事業紹介（任意） */
   bio?: string;
+  /** キャッチコピー（一覧のサムネイルに縦書きで載せる短い一言。改行で行を分ける） */
+  catchCopy?: string;
+  /** 業種（例: 製材 / 林業） */
+  trade?: string;
+  /** 地域材への思い */
+  localWood?: string;
+  /** 営業時間・定休日 */
+  businessHours?: string;
+  /** Web サイト（http/https のみ） */
+  websiteUrl?: string;
+  /** Instagram（http/https のみ） */
+  instagramUrl?: string;
+  /** Facebook（http/https のみ） */
+  facebookUrl?: string;
 }
+
+/** 出品者の管理用情報（管理画面専用。連絡先を含むので island の公開データには載せない）。 */
+export interface SellerAccount extends Seller {
+  contactEmail: string;
+}
+
+/** 出品者プロフィールの入力（本人の編集・運営の追加で共通）。 */
+export interface SellerProfileInput {
+  companyName: string;
+  shortLabel: string;
+  avatarColor: string;
+  locationLabel: string;
+  lat: number;
+  lng: number;
+  bio?: string;
+  catchCopy?: string;
+  trade?: string;
+  localWood?: string;
+  businessHours?: string;
+  websiteUrl?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  contactEmail: string;
+}
+
+/** 地図に載せる場所の種類。 */
+export type PlaceKind = 'shop' | 'building' | 'maker' | 'other';
+
+/** 地域材が使われている店舗・建物や、家具職人など、地図に載せる場所。 */
+export interface Place {
+  id: string;
+  name: string;
+  kind: PlaceKind;
+  description?: string;
+  /** 所在地表記（例: 長野県伊那市） */
+  locationLabel?: string;
+  lat: number;
+  lng: number;
+  /** Webサイト（http/https のみ） */
+  url?: string;
+  /** 地図に公開するか */
+  published: boolean;
+}
+
+/** 場所の入力（id はストア側で採番）。 */
+export type PlaceInput = Omit<Place, 'id'>;
+
+/**
+ * 欲しい材の問い合わせ（サイトに載っていない材の相談）。
+ * ログインなしでも送れるので userId は任意。寸法や数量は曖昧でよいので文字列で持つ。
+ */
+export interface MaterialInquiry {
+  id: string;
+  name: string;
+  email: string;
+  company?: string;
+  species?: string;
+  dimensions?: string;
+  quantity?: string;
+  timing?: string;
+  details?: string;
+  userId?: string;
+  createdAt: string;
+}
+
+/** 問い合わせの入力（id / createdAt はストア側で付与）。 */
+export type MaterialInquiryInput = Omit<MaterialInquiry, 'id' | 'createdAt'>;
 
 /**
  * 出品の寸法・在庫・価格パターン（バリエーション）。
@@ -65,7 +146,7 @@ export interface Listing {
 
   /** 寸法・在庫・価格パターン（sawn のみ非空。irregular は空配列）。 */
   variants: ListingVariant[];
-  /** 最小取引単位バッジ（例: 1本からOK） */
+  /** 最小取引単位バッジ（例: 1枚からOK） */
   minUnitLabel: string;
   status: ListingStatus;
 

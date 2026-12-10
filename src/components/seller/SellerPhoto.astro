@@ -1,0 +1,49 @@
+---
+// 材木屋の顔になる写真と、その上に重ねる縦書きのキャッチコピー。
+// 仲間たちのカード（リンクになる）と、材木屋ページ（リンクにしない）で共通に使う。
+// 屋号に合う写真があればそれを、無ければ出品している材の写真を出す。
+import { sellerPhoto } from '@/data/sellerPhotos';
+import type { Seller } from '@/lib/types';
+
+interface Props {
+  seller: Seller;
+  /** 写真が無いときに代わりに出す画像（出品している材の写真） */
+  fallback?: string;
+  /** 指定するとリンクになる */
+  href?: string;
+  lazy?: boolean;
+}
+const { seller, fallback, href, lazy = false } = Astro.props;
+const face = sellerPhoto(seller.companyName);
+const src = face?.src ?? fallback;
+const copy = (seller.catchCopy ?? '').split('\n').filter(Boolean).slice(0, 2);
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag
+  href={href}
+  class="nakama-photo"
+  style={`--tone:${seller.avatarColor}`}
+  aria-label={href ? `${seller.companyName}のページへ` : undefined}
+>
+  {
+    src && (
+      <img
+        src={src}
+        alt={href ? '' : face ? seller.companyName : `${seller.companyName}の材`}
+        loading={lazy ? 'lazy' : undefined}
+        decoding="async"
+        style={face?.focus ? `object-position:${face.focus}` : undefined}
+      />
+    )
+  }
+  {
+    copy.length > 0 && (
+      <p class="nakama-copy lp-hand">
+        {copy.map((line) => (
+          <span>{line}</span>
+        ))}
+      </p>
+    )
+  }
+</Tag>

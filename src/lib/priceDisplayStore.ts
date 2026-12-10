@@ -8,16 +8,17 @@ import type { PriceDisplayMode } from './format';
 const KEY = 'zaimoku.priceMode.v1';
 const isBrowser = typeof window !== 'undefined';
 
-let mode: PriceDisplayMode = 'volume';
+// 既定は1枚あたり（立米単価より一般の購入者に分かりやすい）。切り替えはトグルで保存される。
+let mode: PriceDisplayMode = 'piece';
 let initialized = false;
 const listeners = new Set<() => void>();
 
 function readStorage(): PriceDisplayMode {
-  if (!isBrowser) return 'volume';
+  if (!isBrowser) return 'piece';
   try {
-    return window.localStorage.getItem(KEY) === 'piece' ? 'piece' : 'volume';
+    return window.localStorage.getItem(KEY) === 'volume' ? 'volume' : 'piece';
   } catch {
-    return 'volume';
+    return 'piece';
   }
 }
 
@@ -49,9 +50,9 @@ function getSnapshot(): PriceDisplayMode {
   return mode;
 }
 
-/** SSR は常に立米単価（ハイドレーション後に localStorage を反映）。 */
+/** SSR は常に1枚あたり（ハイドレーション後に localStorage を反映）。 */
 function getServerSnapshot(): PriceDisplayMode {
-  return 'volume';
+  return 'piece';
 }
 
 export function setPriceMode(next: PriceDisplayMode): void {
@@ -69,7 +70,7 @@ export function setPriceMode(next: PriceDisplayMode): void {
 }
 
 export function togglePriceMode(): void {
-  setPriceMode(getSnapshot() === 'volume' ? 'piece' : 'volume');
+  setPriceMode(getSnapshot() === 'piece' ? 'volume' : 'piece');
 }
 
 /** 現在の価格表示モードを購読する React フック。 */

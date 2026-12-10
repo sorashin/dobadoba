@@ -1,16 +1,13 @@
 import type { ListingCardView } from '@/lib/listingView';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { onImgError, PLACEHOLDER_IMAGE } from '@/lib/image';
-import { priceDisplay } from '@/lib/format';
+import { priceRangeDisplay } from '@/lib/format';
 import { usePriceMode } from '@/lib/priceDisplayStore';
 
 interface Props {
   item: ListingCardView;
   /** フェードイン順次delay用のインデックス */
   index?: number;
-  /** マップ連動: hover時のハイライト通知（デスクトップのみ・任意） */
-  onHoverChange?: (id: string | null) => void;
-  highlighted?: boolean;
   /** SSR で解決した初期お気に入り状態 */
   initialSaved?: boolean;
   /** ログイン済みか（未ログインのハートは /login へ誘導） */
@@ -20,13 +17,11 @@ interface Props {
 export function ListingCard({
   item,
   index = 0,
-  onHoverChange,
-  highlighted = false,
   initialSaved = false,
   loggedIn = false,
 }: Props) {
   const priceMode = usePriceMode();
-  const disp = priceDisplay(item.priceUnit, item.price, item.volumePerUnit, priceMode);
+  const disp = priceRangeDisplay(item.priceOptions, priceMode);
   return (
     <a
       href={`/items/${item.id}`}
@@ -35,16 +30,8 @@ export function ListingCard({
         animation: `cardFadeIn 0.4s ease both`,
         animationDelay: `${Math.min(index, 12) * 40}ms`,
       }}
-      onMouseEnter={() => onHoverChange?.(item.id)}
-      onMouseLeave={() => onHoverChange?.(null)}
     >
-      <div
-        className="relative overflow-hidden rounded-card"
-        style={{
-          outline: highlighted ? '2px solid var(--color-primary)' : 'none',
-          outlineOffset: '2px',
-        }}
-      >
+      <div className="relative overflow-hidden rounded-card">
         <img
           src={item.mainPhoto || PLACEHOLDER_IMAGE}
           alt={item.title}
@@ -80,7 +67,7 @@ export function ListingCard({
           <span className="min-w-0 truncate text-[17px] font-semibold">{item.title}</span>
           {item.isSawn && (
             <span className="flex-shrink-0 whitespace-nowrap text-[13px] text-ink-sub">
-              在庫 <span className="text-[16px] font-semibold text-ink">{item.stock}</span> 本
+              在庫 <span className="text-[16px] font-semibold text-ink">{item.stock}</span> 枚
             </span>
           )}
         </div>

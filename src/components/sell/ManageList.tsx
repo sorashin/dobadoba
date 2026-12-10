@@ -14,6 +14,8 @@ export interface ManageItem {
   thumb: string;
   /** admin の横断管理時のみ設定。出品者名を併記する。 */
   sellerName?: string;
+  /** 在庫を更新できるパターン（sawn のみ非空）。 */
+  variants: { id: string; label: string; stock: number }[];
 }
 
 interface Props {
@@ -33,6 +35,110 @@ const STATUS_STYLE: Record<ListingStatus, string> = {
 };
 
 const STATUS_ORDER: ListingStatus[] = ['published', 'sold', 'closed'];
+
+/** 入力値が 0 以上の整数か。 */
+function isValidStock(value: string): boolean {
+  return /^\d+$/.test(value.trim());
+}
+
+/** パターンごとの在庫をその場で更新する欄（編集フォームを開かずに済ませるため）。 */
+function StockEditor({
+  item,
+  disabled,
+  onSaved,
+}: {
+  item: ManageItem;
+  disabled: boolean;
+  onSaved: (id: string, stocks: Map<string, number>, stock: number, status: ListingStatus) => void;
+}) {
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(item.variants.map((v) => [v.id, String(v.stock)]))
+  );
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+  // 売切れのまま在庫を増やした直後か。公開し直すまで案内を出す。
+  const [restocked, setRestocked] = useState(false);
+
+  const dirty = item.variants.some((v) => draft[v.id]?.trim() !== String(v.stock));
+  const valid = item.variants.every((v) => isValidStock(draft[v.id] ?? ''));
+
+  async function save() {
+    setSaving(true);
+    setMessage('');
+    setFailed(false);
+    const stocks = new Map(item.variants.map((v) => [v.id, Number(draft[v.id])]));
+    try {
+      const res = await fetch('/api/listings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: item.id,
+          stockOnly: true,
+          stocks: [...stocks].map(([variantId, stock]) => ({ variantId, stock })),
+        }),
+      });
+      const j = (await res.json()) as { ok?: boolean; stock?: number; status?: ListingStatus };
+      if (!res.ok || !j.ok || j.stock === undefined || !j.status) throw new Error();
+      onSaved(item.id, stocks, j.stock, j.status);
+      setMessage(
+        j.status === 'sold' && j.stock === 0
+          ? '在庫が0枚になったので「売切れ」にしました。'
+          : '在庫を保存しました。'
+      );
+      setRestocked(j.status === 'sold' && j.stock > 0);
+    } catch {
+      setFailed(true);
+      setMessage('在庫の保存に失敗しました。');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 border-t border-hairline pt-3">
+      <div className="flex flex-col gap-2">
+        {item.variants.map((v) => (
+          <label key={v.id} className="flex items-center gap-2 text-[13px]">
+            <span className="min-w-0 flex-1 truncate text-ink-sub">{v.label}</span>
+            <span className="flex-shrink-0 text-[12px] text-ink-sub">在庫</span>
+            <input
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={draft[v.id] ?? ''}
+              onChange={(e) => {
+                setDraft((d) => ({ ...d, [v.id]: e.target.value }));
+                setMessage('');
+              }}
+              className="h-9 w-20 flex-shrink-0 rounded-btn border border-border-strong bg-surface px-2.5 text-right text-[14px] text-ink outline-none focus:border-ink"
+            />
+            <span className="flex-shrink-0 text-[12px] text-ink-sub">枚</span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-3">
+        {message && (
+          <span
+            role="status"
+            className={`min-w-0 flex-1 text-[12px] ${failed ? 'text-danger' : 'text-ink-sub'}`}
+          >
+            {message}
+            {restocked && item.status === 'sold' && ' 公開するにはステータスを「公開中」に変更してください。'}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={!dirty || !valid || saving || disabled}
+          className="inline-flex h-9 flex-shrink-0 items-center rounded-pill bg-ink px-3.5 text-[13px] font-semibold text-surface transition-opacity disabled:opacity-40"
+        >
+          {saving ? '保存中…' : '在庫を保存'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function ManageList({ items: initialItems }: Props) {
   const [items, setItems] = useState(initialItems);
@@ -58,6 +164,27 @@ export function ManageList({ items: initialItems }: Props) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  // 在庫の保存結果を一覧へ反映する（サーバーが売切れにした場合はステータスも揃える）。
+  function applyStockSaved(
+    id: string,
+    stocks: Map<string, number>,
+    stock: number,
+    status: ListingStatus
+  ) {
+    setItems((list) =>
+      list.map((it) =>
+        it.id === id
+          ? {
+              ...it,
+              status,
+              stockLine: `在庫 ${stock} 枚`,
+              variants: it.variants.map((v) => ({ ...v, stock: stocks.get(v.id) ?? v.stock })),
+            }
+          : it
+      )
+    );
   }
 
   async function remove(id: string) {
@@ -136,12 +263,22 @@ export function ManageList({ items: initialItems }: Props) {
             </div>
           </div>
 
+          {it.variants.length > 0 && (
+            <StockEditor item={it} disabled={busyId === it.id} onSaved={applyStockSaved} />
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
             <a
               href={`/sell/edit/${it.id}`}
               className="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
             >
               編集
+            </a>
+            <a
+              href={`/sell?duplicate=${it.id}`}
+              className="inline-flex h-9 items-center rounded-pill border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-ink no-underline hover:bg-surface-muted"
+            >
+              複製
             </a>
             <select
               value={it.status}

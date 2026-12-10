@@ -1,0 +1,33 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getSession } from '@/lib/server/session';
+import { isAdmin } from '@/lib/permissions';
+import { SellerProfileForm } from '@/components/sell/SellerProfileForm';
+
+export const prerender = false;
+
+const session = await getSession(Astro);
+const user = session.user;
+
+if (!user) {
+  return Astro.redirect('/login?redirect=/admin/sellers/new');
+}
+---
+
+<Base title="事業者を追加">
+  <div class="mx-auto max-w-[560px] px-4 py-8 md:px-6">
+    <h1 class="text-[21px] font-semibold">事業者を追加</h1>
+    {
+      isAdmin(user) ? (
+        <>
+          <p class="mb-6 mt-1.5 text-[13px] text-ink-sub">
+            追加すると、運営がこの事業者の名義で代理出品できるようになります。
+          </p>
+          <SellerProfileForm mode="create" backHref="/admin/sellers" client:load />
+        </>
+      ) : (
+        <p class="mt-3 text-[14px] text-ink-sub">このページは運営のみ利用できます。</p>
+      )
+    }
+  </div>
+</Base>

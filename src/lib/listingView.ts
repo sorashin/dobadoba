@@ -1,49 +1,15 @@
-import type { ListingWithSeller, PriceUnit } from './types';
+import type { ListingWithSeller } from './types';
 import {
   canSwitchPriceUnit,
   dimensionsLabel,
-  formatPrice,
-  priceUnitLabel,
+  priceOptionsOf,
+  priceRangeDisplay,
+  sizeRange,
   timeAgo,
-  volumePerUnit,
+  type PriceOption,
+  type SizeRange,
 } from './format';
 import { classifySpecies, type WoodClass } from './species';
-
-/**
- * 出品のサイズ範囲（長手/短手/厚み それぞれの min/max, mm）。
- * sawn は全パターン(variants)を跨いだ範囲、irregular は寸法が無いので null。
- * サイズ絞り込みは「いずれかのパターンが条件を満たせばヒット」の判定に使う。
- */
-export interface SizeRange {
-  lengthMin: number;
-  lengthMax: number;
-  widthMin: number;
-  widthMax: number;
-  thicknessMin: number;
-  thicknessMax: number;
-}
-
-function sizeRange(listing: ListingWithSeller): SizeRange | null {
-  // sawn は各パターンの寸法から範囲を作る。パターンが空なら本体のミラー値で代替。
-  const dims =
-    listing.variants.length > 0
-      ? listing.variants.map((v) => ({ l: v.lengthMm, w: v.widthMm, t: v.thicknessMm }))
-      : listing.lengthMm && listing.widthMm && listing.thicknessMm
-        ? [{ l: listing.lengthMm, w: listing.widthMm, t: listing.thicknessMm }]
-        : [];
-  if (dims.length === 0) return null;
-  const ls = dims.map((d) => d.l);
-  const ws = dims.map((d) => d.w);
-  const ts = dims.map((d) => d.t);
-  return {
-    lengthMin: Math.min(...ls),
-    lengthMax: Math.max(...ls),
-    widthMin: Math.min(...ws),
-    widthMax: Math.max(...ws),
-    thicknessMin: Math.min(...ts),
-    thicknessMax: Math.max(...ts),
-  };
-}
 
 /** クライアント island に渡すための、表示用に整形済みの軽量データ。 */
 export interface ListingCardView {
@@ -54,16 +20,15 @@ export interface ListingCardView {
   woodClass: WoodClass;
   shape: 'sawn' | 'irregular';
   isSawn: boolean;
-  /** サイズ範囲（sawn は全パターン跨ぎ、irregular は null）。サイズ絞り込みに使う。 */
+  /** サイズ範囲（sawn は在庫のあるパターン跨ぎ、irregular は null）。サイズ絞り込みに使う。 */
   sizeRange: SizeRange | null;
   has3d: boolean;
   stock: number;
-  price: number;
-  priceUnit: PriceUnit;
-  /** 1本あたりの材積（㎥）。1枚あたり価格の換算に使う。寸法が無ければ 0 */
-  volumePerUnit: number;
-  /** 立米単価⇄1枚あたりの切り替えが可能か（per_m3 かつ材積あり）。 */
+  /** 価格帯の計算元（パターンごとの単価と材積）。表示モードに応じた価格の算出に使う。 */
+  priceOptions: PriceOption[];
+  /** 立米単価⇄1枚あたりの切り替えが可能か（いずれかのパターンが per_m3 かつ材積あり）。 */
   canSwitchUnit: boolean;
+  /** 価格ラベル（1枚あたり）。切り替えできない静的な表示（関連在庫など）で使う。 */
   priceLabel: string;
   unitLabel: string;
   dimensionsLabel: string;
@@ -80,14 +45,12 @@ export interface ListingCardView {
     lat: number;
     lng: number;
   };
-  /** マップピンのラベル（樹種｜¥価格/㎥） */
-  pinLabel: string;
 }
 
 export function toCardView(listing: ListingWithSeller): ListingCardView {
   const isSawn = listing.shape === 'sawn';
-  const unitLabel = priceUnitLabel(listing.priceUnit);
-  const volume = volumePerUnit(listing);
+  const priceOptions = priceOptionsOf(listing);
+  const staticPrice = priceRangeDisplay(priceOptions, 'piece');
   const main = listing.photos.find((p) => p.isMain) ?? listing.photos[0];
   // 3Dモデルがある出品はそのプレビュー画像を1枚目（サムネ）に。無ければ写真1枚目。
   const thumbnail = listing.modelPosterUrl ?? main?.url ?? '';
@@ -101,12 +64,10 @@ export function toCardView(listing: ListingWithSeller): ListingCardView {
     sizeRange: sizeRange(listing),
     has3d: Boolean(listing.modelUrl),
     stock: listing.stock,
-    price: listing.price,
-    priceUnit: listing.priceUnit,
-    volumePerUnit: volume,
-    canSwitchUnit: canSwitchPriceUnit(listing.priceUnit, volume),
-    priceLabel: formatPrice(listing.price),
-    unitLabel,
+    priceOptions,
+    canSwitchUnit: priceOptions.some((o) => canSwitchPriceUnit(o.priceUnit, o.volume)),
+    priceLabel: staticPrice.priceLabel,
+    unitLabel: staticPrice.unitLabel,
     dimensionsLabel: dimensionsLabel(listing),
     minUnitLabel: listing.minUnitLabel,
     postedLabel: `${timeAgo(listing.postedAt)}出品`,
@@ -120,6 +81,5 @@ export function toCardView(listing: ListingWithSeller): ListingCardView {
       lat: listing.seller.lat,
       lng: listing.seller.lng,
     },
-    pinLabel: `${listing.species}｜${formatPrice(listing.price)}${unitLabel}`,
   };
 }

@@ -23,7 +23,7 @@ export interface CartItem {
   price: number;
   priceUnit: PriceUnit;
   shape: 'sawn' | 'irregular';
-  /** sawn の概算用 1本あたり材積（㎥）。irregular は 0 */
+  /** sawn の概算用 1枚あたり材積（㎥）。irregular は 0 */
   volumePerUnit: number;
   /** 出品者名（補助表示・将来の出品者別グルーピング用） */
   sellerName: string;

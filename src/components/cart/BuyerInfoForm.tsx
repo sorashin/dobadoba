@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { BuyerProfile } from '@/lib/server/data/types';
 import { lookupPostalCode, normalizePostalCode } from '@/lib/postalLookup';
+import { PICKUP_NOTICE, SHIPPING_NOTICE, TIMING_NOTICE } from '@/lib/deliveryNotice';
 
 /** フォームが確定した購入者情報（cart-request API / webhook のフィールドに対応）。 */
 export interface BuyerFormValue {
@@ -36,7 +37,7 @@ const reqMark = <span className="ml-0.5 text-[12px] text-red-500">*</span>;
 
 /**
  * 購入リクエスト送信前の購入者情報フォーム。
- * 用途以外は必須。法人は会社名必須。配達希望のときのみ配送先（郵便番号→都道府県・市区町村自動入力）を必須にする。
+ * 用途以外は必須。法人は会社名必須。配送を相談するときのみ配送先（郵便番号→都道府県・市区町村自動入力）を必須にする。
  */
 export function BuyerInfoForm({ defaults, onBack, onSubmit, submitting = false }: Props) {
   const [name, setName] = useState(defaults?.displayName ?? '');
@@ -196,13 +197,16 @@ export function BuyerInfoForm({ defaults, onBack, onSubmit, submitting = false }
                     : 'border-border-strong bg-surface text-ink'
                 }`}
               >
-                {v === 'pickup' ? '現地受け取り' : '配達希望'}
+                {v === 'pickup' ? '現地受け取り' : '配送を相談'}
               </button>
             ))}
           </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+            {delivery === 'delivery' ? SHIPPING_NOTICE : PICKUP_NOTICE} {TIMING_NOTICE}
+          </p>
         </div>
 
-        {/* 配送先（配達希望時のみ） */}
+        {/* 配送先（配送を相談するときのみ。送料の見積もりに使う） */}
         {delivery === 'delivery' && (
           <div className="space-y-3 rounded-card border border-hairline bg-surface-muted/40 p-3">
             <div>
