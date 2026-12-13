@@ -22,7 +22,12 @@ permissions:
 
 jobs:
   sync:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    # 公開リポジトリなので、外部のフォークからの PR では絶対に動かさない
+    # （フォークのコードを鍵のある環境でビルドしないため）。このリポジトリのブランチからの PR だけ。
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     uses: ./.github/workflows/sync-staging.yml
     secrets: inherit
 

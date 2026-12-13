@@ -16,7 +16,7 @@ const NUMBER = 10;
 const commands = [
   {
     name: 'doba',
-    description: 'ドバドバのサイトの変更を Claude に依頼する（GitHub に Issue ができます）',
+    description: 'サイトの変更を Claude に依頼（GitHub に公開の Issue ができます。個人情報は書かない）',
     options: [
       {
         type: STRING,

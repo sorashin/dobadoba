@@ -24,10 +24,13 @@ permissions:
 
 jobs:
   sync:
+    # 公開リポジトリなので、外部の人のコメントでは起動しない（オーナーと共同作業者だけ）。
+    # ラベル付けは triage 以上の権限が要るので、外部の人はできない。
     if: >-
       (github.event_name == 'issues' && github.event.label.name == 'claude') ||
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') &&
-       github.event.comment.user.type != 'Bot')
+       github.event.comment.user.type != 'Bot' &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     uses: ./.github/workflows/sync-staging.yml
     secrets: inherit
 

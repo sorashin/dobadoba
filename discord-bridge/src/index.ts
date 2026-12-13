@@ -110,7 +110,7 @@ async function handleDoba(i: Interaction, env: Env, ctx: ExecutionContext): Prom
         await editOriginalResponse(
           env.DISCORD_APP_ID,
           i.token,
-          `📝 受け付けました → Issue #${issue.number} ${issue.url}\n本番と同期した staging を用意してから Claude が作業します。終わったらこのチャンネルに知らせます。`,
+          `📝 受け付けました → Issue #${issue.number} ${issue.url}\n本番と同期した staging を用意してから Claude が作業します。終わったらこのチャンネルに知らせます。\n※ Issue は公開されています。個人情報やお客さんの名前は書かないでください。`,
         );
       } catch (e) {
         console.error(e);

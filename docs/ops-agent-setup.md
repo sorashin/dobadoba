@@ -23,6 +23,22 @@ GitHub Issue（ラベル claude）
 Claude が触れるのは「コード」「マスク済みの staging」だけ。本番の DB・GAS・Pages に反映するのは、
 人が merge して承認したあとの deploy.yml だけ。
 
+## 公開リポジトリとして運用する
+
+このリポジトリは public にして、鍵は environment のシークレットで守る
+（GitHub の無料プランで、environment のシークレット・main 限定・承認者がすべて使えるのは public のときだけ）。
+ソースコードは見られてよいが、次のことは守る。
+
+- **Issue・コメント・Actions のログは誰でも読める**。Discord の依頼文はそのまま Issue になるので、
+  個人情報・お客さんの名前・取引の金額などは書かない（Discord の返事でも注意を出している）
+- **外部の人は Claude を起動できない**: ラベル付けは triage 以上が必要、`@claude` コメントはオーナー・共同作業者だけが反応する
+- **フォークからの PR には鍵を渡さない**: `pr-check.yml` はシークレットを使わず、`preview.yml` はこのリポジトリのブランチからの PR でしか動かない
+- Settings → Actions → General → 「Fork pull request workflows from outside collaborators」を
+  **Require approval for all external contributors** にする（外部の PR は承認するまでワークフローが動かない）
+- 荒らしが気になるときは Settings → Moderation options → Interaction limits で、Issue へのコメントを共同作業者に限れる（最長6ヶ月）
+- public にする前に、全ブランチの履歴に鍵が無いことを確認済み（2026-12-14）。README の検証用アカウントのパスワードは、
+  本番で変更・停止しておく
+
 ## 鍵の置き場所（GitHub）
 
 鍵は environment に分けて置き、**どの environment も「main ブランチからだけ使える」設定**にする
