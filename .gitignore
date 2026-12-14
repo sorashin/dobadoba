@@ -18,6 +18,10 @@ public/uploads/
 .env
 .env.*
 !.env.example
+.dev.vars
+
+# supabase CLI のキャッシュ（プロジェクト ref などが入る）
+supabase/.temp/
 
 # logs
 *.log

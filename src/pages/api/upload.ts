@@ -19,7 +19,7 @@ function json(body: unknown, status: number): Response {
  *
  * mock: public/uploads/ に node:fs 保存。
  * supabase: 写真→Supabase Storage / モデル→R2（サーバープロキシ）。
- * ※ Cloudflare Workers のボディ上限 100MB に注意（README 参照）。
+ * ※ Cloudflare Workers のボディ上限 100MB に注意。
  */
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
   const session = await getSession({ locals, cookies, request });
