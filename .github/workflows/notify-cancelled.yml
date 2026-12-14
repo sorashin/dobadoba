@@ -1,0 +1,29 @@
+name: Notify cancelled Claude runs
+
+# staging を使うワークフローは順番待ちを1本しか持てないため、依頼が重なると
+# 古い待ちが GitHub にキャンセルされることがある。そのとき Discord で再依頼を促す。
+on:
+  workflow_run:
+    workflows: [Claude, Preview]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          body="「${TITLE}」の実行がキャンセルされました（他の作業と重なった可能性があります）。"
+          body+=$'\n'"Issue に \`@claude\` とコメントすると、もう一度実行できます。[実行ログ](${RUN_URL})"
+          bash .github/scripts/discord-notify.sh "⏸ 依頼が実行されませんでした" "$body" warn

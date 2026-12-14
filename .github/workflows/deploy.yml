@@ -1,24 +1,57 @@
-name: Deploy to Cloudflare Pages
+name: Deploy to production
 
-# main へ push（= マージ）されたら本番デプロイ。手動実行も可。
+# main へ push（= マージ）されたら本番に反映する。手動実行も可。
+# 順番は必ず
+#   1. Supabase の migration（新しいテーブル・列を先に作る）
+#   2. Cloudflare Pages（そのテーブル・列を使うコード）
+#   3. GAS（scripts/gas が変わったときだけ）
+# environment「production」に承認者を設定しておくと、人が承認するまで始まらない。
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_gas:
+        description: GAS も更新する
+        type: boolean
+        default: false
 
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  deploy:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
     permissions:
       contents: read
       deployments: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
+      # ---------- 1. Supabase migration ----------
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Apply migrations to production
+        run: |
+          if [[ -z "$PROD_DB_URL" ]]; then
+            echo "::warning::PROD_DB_URL が未設定なので migration はスキップ（手動で supabase db push してください）"
+            exit 0
+          fi
+          supabase db push --db-url "$PROD_DB_URL"
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+
+      # ---------- 2. Cloudflare Pages ----------
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,3 +81,51 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name zaimoku-center --branch main
+
+      # ---------- 3. GAS ----------
+      - name: Did scripts/gas change?
+        id: gas
+        env:
+          BEFORE: ${{ github.event.before }}
+          FORCE: ${{ inputs.deploy_gas }}
+          SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID }}
+        run: |
+          if [[ -z "$SCRIPT_ID" ]]; then
+            echo "GAS_SCRIPT_ID が未設定なので GAS はスキップ"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ "$FORCE" == "true" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] \
+             && git cat-file -e "$BEFORE" 2>/dev/null \
+             && git diff --quiet "$BEFORE" HEAD -- scripts/gas; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy GAS
+        if: steps.gas.outputs.run == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ vars.GAS_DEPLOYMENT_ID }}
+        run: bash scripts/gas/deploy.sh "Deploy ${GITHUB_SHA::7}"
+
+      # ---------- 通知 ----------
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+          GAS: ${{ steps.gas.outputs.run }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          body="\`${SHA::7}\` ${COMMIT_MSG%%$'\n'*}"$'\n'"GAS の更新: ${GAS:-false}　｜　[実行ログ](${RUN_URL})"
+          if [[ "$STATUS" == "success" ]]; then
+            bash .github/scripts/discord-notify.sh "🚀 本番に反映しました" "$body" ok
+          else
+            bash .github/scripts/discord-notify.sh "❌ 本番への反映に失敗しました" "$body" ng
+          fi

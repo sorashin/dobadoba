@@ -29,3 +29,8 @@ yarn dev               # http://localhost:4321
 yarn check   # 型チェック
 yarn build   # ビルド
 ```
+
+## 変更の依頼
+
+チームは Discord の `/doba` で変更を依頼できます。仕組みとセットアップは [docs/ops-agent-setup.md](docs/ops-agent-setup.md)、
+Claude の作業ルールは [CLAUDE.md](CLAUDE.md)。

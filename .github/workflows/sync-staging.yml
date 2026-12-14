@@ -1,0 +1,38 @@
+name: Sync staging
+
+# 本番 → staging の同期（個人情報はマスク）。
+#   - Claude の作業前とプレビュー前に、他のワークフローから呼ばれる
+#   - Actions 画面から手動でも実行できる
+# 中身は supabase/staging-sync/sync.sh。本番は読み取り専用ロールでしか読まない。
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 本番を読む URL はこの environment にだけ置く（Claude の job からは見えない）
+    environment: staging-sync
+    steps:
+      # スキーマは常に main の migration に揃える
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Sync
+        run: bash supabase/staging-sync/sync.sh
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_READONLY_DB_URL }}
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+          STAGING_TEST_PASSWORD: ${{ secrets.STAGING_TEST_PASSWORD }}

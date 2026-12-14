@@ -1,0 +1,58 @@
+name: PR check
+
+# PR ごとに型チェックとビルド（mock モード。DB もシークレットも使わない）。
+# 通ったら preview.yml（main 側の定義で動く）が staging の同期とプレビューを出す。
+#   → PR のブランチで書き換えたワークフローからは、本番や staging の鍵に届かない。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Type check
+        run: yarn check
+
+      - name: Build (mock)
+        run: yarn build
+        env:
+          DATA_MODE: mock
+
+  notify-failure:
+    needs: check
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="PR: [${PR_TITLE}](${PR_URL})"$'\n'"型チェックかビルドに失敗しました。[実行ログ](${RUN_URL})"$'\n'"PR に \`@claude 直して\` とコメントすると Claude が修正します。"
+          bash .github/scripts/discord-notify.sh "❌ PR のチェックに失敗しました" "$body" ng

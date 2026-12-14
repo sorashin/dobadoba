@@ -69,6 +69,14 @@ GAS Web App（doPost）
 
 ## コードを更新したとき
 
-GAS 側はリポジトリと自動同期しない。`cart-request.gs` を変更したら、
-Apps Script エディタに貼り直し、**「デプロイの管理」から既存デプロイを編集 →
-新バージョン**で再デプロイすること（URL は変わらない）。
+`cart-request.gs` を変更して main に merge すると、`.github/workflows/deploy.yml` が
+`scripts/gas/deploy.sh`（clasp）で Apps Script に push し、**既存のウェブアプリのデプロイを新しいバージョンに差し替える**
+（デプロイ ID が同じなので URL は変わらない）。`scripts/gas/` が変わったときだけ動く。
+
+CI の設定（`CLASPRC_JSON` / `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID`）は
+[docs/ops-agent-setup.md](../../docs/ops-agent-setup.md) の「5. GAS（clasp）」を参照。
+設定する前は、これまでどおり Apps Script エディタに貼り直して、
+「デプロイの管理」から既存デプロイを編集 → 新バージョンで再デプロイする。
+
+- `appsscript.json`（マニフェスト）はリポジトリに置いていない。CI は Apps Script 側にあるものをそのまま使う
+- CI は Apps Script 側のファイルをリポジトリの内容で置き換える。エディタで直接直した変更は、次の CI で消える

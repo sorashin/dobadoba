@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"],
+  "exclude": ["dist", "discord-bridge"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",
