@@ -66,7 +66,7 @@ PR のブランチでワークフローを書き換えても、鍵に届かな�
 `production` には **Required reviewers（承認者）** を設定する。merge しても、承認するまで本番に出ない。
 
 > 接続 URL は Supabase の Connect → **Session pooler** のものを使う（GitHub Actions は IPv6 の直接接続に届かないため）。
-> ユーザー名は `ロール名.プロジェクトref` の形になる（例 `staging_sync_reader.bhndghuowkmlihnddhje`）。
+> ユーザー名は `ロール名.プロジェクトref` の形になる（例 `staging_sync_reader.abcdefghijklmnopqrst`）。
 
 ## 手順
 
