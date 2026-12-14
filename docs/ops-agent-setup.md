@@ -51,7 +51,10 @@ PR のブランチでワークフローを書き換えても、鍵に届かな�
 | リポジトリ | `DISCORD_BRIDGE_BOT` | variable | 中継用 GitHub App の bot 名（例 `dobadoba-discord[bot]`） |
 | リポジトリ | `STAGING_SUPABASE_URL` | variable | staging の Project URL |
 | リポジトリ | `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `R2_*` | 既存 | そのまま |
-| `ops` | `ANTHROPIC_API_KEY` | secret | Claude API キー（ドバドバ専用 workspace のもの） |
+| `ops` | `ANTHROPIC_FEDERATION_RULE_ID` | variable | Workload Identity Federation のルール ID（`fdrl_...`） |
+| `ops` | `ANTHROPIC_ORGANIZATION_ID` | variable | Console の組織 ID（UUID） |
+| `ops` | `ANTHROPIC_SERVICE_ACCOUNT_ID` | variable | サービスアカウント ID（`svac_...`） |
+| `ops` | `ANTHROPIC_API_KEY` | secret | 予備。WIF が使えないときだけ入れる |
 | `ops` | `STAGING_DB_URL` | secret | staging の接続 URL（postgres ロール・Session pooler） |
 | `ops` | `STAGING_SUPABASE_ANON_KEY` | secret | staging の anon キー |
 | `ops` | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | secret | プレビューのデプロイ用 |
@@ -74,7 +77,12 @@ PR のブランチでワークフローを書き換えても、鍵に届かな�
 
 1. Console で組織を作る（Admin API は個人アカウントでは使えない）
 2. Settings → Workspaces で「dobadoba」workspace を作り、**月の利用上限（spend limit）** を設定
-3. その workspace で API キーを作る → GitHub `ops` の `ANTHROPIC_API_KEY`
+3. Settings → Workload identity → Connect workload → **GitHub Actions** で、鍵を保存しない接続を作る
+   - 組織 `sorashin`（数値 ID `8075240`）、リポジトリ `dobadoba`、ref `refs/heads/main`
+   - 詳細な一致オプションの subject: `repo:sorashin/dobadoba:environment:ops`
+   - workspace は dobadoba だけ、新しいサービスアカウントを作る
+   - 最後のテスト画面は「完了」でよい。代わりに、出てきた3つの ID を `ops` の変数に入れて
+     Actions → **Claude API connection test** を手動実行する（返事が出れば OK）
 4. Billing で **auto-reload をオフ** にして、クレジットを購入（前払い。残高がゼロになると止まる）
    - クレジットは購入から1年で失効し、返金できない。数ヶ月分ずつ買うのがおすすめ
 5. Settings → Admin keys で Admin API キーを作る → 中継 Worker の `ANTHROPIC_ADMIN_KEY`（残量の計算用。GitHub には置かない）
