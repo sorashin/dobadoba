@@ -72,7 +72,12 @@ const SELLERS = [
   },
 ];
 
-const SELLER_PASSWORD = 'Seed-pass-2026!';
+// シード出品者のパスワード（メール+パスワードでログインする検証用）。コードには書かず、環境変数で渡す。
+const SELLER_PASSWORD = process.env.SEED_SELLER_PASSWORD;
+if (!SELLER_PASSWORD || SELLER_PASSWORD.length < 12) {
+  console.error('SEED_SELLER_PASSWORD（12文字以上）を指定してください。例: SEED_SELLER_PASSWORD=... yarn seed:supabase');
+  process.exit(1);
+}
 
 // R2 に実写（main の JPG）をアップロード済みの製材済み品目。
 // 3D品目（hoonoki / magari-nara）は写真の main を 3Dポスター画像にする。

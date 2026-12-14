@@ -4,7 +4,7 @@
 //           サーバープロキシ（aws4fetch で S3 互換 PUT）。
 //
 // ※ Cloudflare Workers のリクエストボディ上限は 100MB。50MB 超のモデルファイルは
-//   この上限に注意（README 参照）。本実装ではサーバープロキシ方式に統一している。
+//   この上限に注意。本実装ではサーバープロキシ方式に統一している。
 
 import { nanoid } from 'nanoid';
 import { getDataMode } from './data';
