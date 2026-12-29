@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "mountain: たわみ 0.20mm / 許容 4.10mm",
+    "top_front: たわみ 3.54mm / 許容 4.10mm",
+    "top_back: たわみ 3.75mm / 許容 4.10mm"
+  ],
+  "tip_angle_deg": 15.9,
+  "mass_kg": 63.0,
+  "material_yen": 20196,
+  "wood_m3": {
+    "ケヤキ": 0.0561,
+    "柿": 0.0786
+  }
+}
