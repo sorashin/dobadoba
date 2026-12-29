@@ -15,7 +15,7 @@
 3. engineer に審査させる。marketer の点数は伝えない。revise は designer に戻す。reject は終了。
 4. pass になったら marketer に採点させる。engineer の評価は伝えない。
 5. 70点以上なら採用。70点未満なら `change_request` を designer に渡す。形を変えたら、`evaluate.py`、`render.py`、engineer の審査を必ずやり直す。
-6. 修正は合計3回まで。採点が前回より上がらなければ、その案は終了。
+6. 形の変更は3回まで。文章だけの直しは数えない。採点が前回より上がらなければ、その案は終了。
 
 意見が割れたら engineer を優先する。見栄えのために安全や加工の条件を緩めない。
 
