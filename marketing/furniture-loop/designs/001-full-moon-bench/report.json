@@ -1,0 +1,14 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "seat: たわみ 0.25mm / 許容 3.43mm"
+  ],
+  "tip_angle_deg": 38.6,
+  "mass_kg": 62.8,
+  "material_yen": 37153,
+  "wood_m3": {
+    "オニグルミ": 0.0345,
+    "シラカバ": 0.168
+  }
+}
