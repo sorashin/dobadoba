@@ -1,17 +1,19 @@
 from math import radians, tan
 
 from build123d import (Axis, Box, BuildLine, BuildSketch, CenterArc, Cylinder, EllipticalCenterArc, Face,
-                       Line, Plane, Polyline, Pos, Rectangle, Rot, Solid, Vector, extrude, fillet, loft, make_face)
+                       Line, Plane, Polyline, Pos, Rectangle, Rot, Solid, Vector, chamfer, extrude, fillet, loft, make_face)
 from scipy.interpolate import CubicSpline
 
 # --- 変えどころ（段数は座と背の高さ、W は幅。樹種の順は design.json で変える） ---
 W, D, T = 720, 580, 85          # 幅、奥行、1段の厚み
 N = 6                           # 段数。下の3段が座、上の3段が肘と背
-R_BACK, R_FRONT = 190, 66       # 外側の縦の角の丸み（後ろ、前）
+R_BACK, R_FRONT = 190, 180      # 外側の縦の角の丸み（後ろ、前）。上から見た形
+H_BOWL = 425                    # これより下で、外側がお椀のようにすぼまる
+TAPER_X, TAPER_F, TAPER_B = 80, 60, 0  # 床の高さで引っ込む量（左右それぞれ、前、後ろ）
 ARM, BACK = 102, 105            # 上面を削る前の壁の厚み。肘は高さ5T、背は高さ6Tで測る
 ARM_DEG, BACK_DEG = 10, 14      # 肘の内側と、背の内側の傾き（鉛直から）
 BACK_DEPTH = 190                # えぐりの奥の半楕円の奥行
-NOSE = 42                       # 肘の先端の内側の丸み。R_FRONT と合わせて先端が半円に近くなる
+NOSE = 60                       # 肘の先端の内側の丸み。R_FRONT と合わせて先端が半円に近くなる
 FLOOR_FRONT, FLOOR_LOW, LOW_Y = 233, 223, 40  # 座面の高さ。前の端、一番低い所、その奥行の位置
 R_IN = 50                       # 座面と壁のつなぎの丸み。えぐりの最小の凹半径
 
@@ -19,29 +21,41 @@ R_IN = 50                       # 座面と壁のつなぎの丸み。えぐり�
 RIDGE = ((-310, 335), (-260, 382), (-180, 416), (-90, 438), (0, 468), (90, 496), (180, 508), (330, 511))
 RIDGE_END = (1.0, 0.0)          # 両端の傾き
 ARCH = 1000                     # 左右への下がり方。小さいほど丸い山になる
-RIM, SEAT_EDGE, FOOT_EDGE = 38, 14, 5         # 上面のまわりの縁、座面の前の縁、床際の縁の丸み
+RIM, FRONT_EDGE, FOOT_EDGE = 38, 36, 5        # 上面のまわりの縁、座面の前から肘の先端の縁、床際の縁の丸み
 BACK_Y = -40                    # 6段目の材の前の端の位置（上面を削る前）
 
 # --- 段ごとの矧ぎ目（前と後ろの材の境の Y）。6段目は1枚 ---
-SEAMS = (-90, 40, -100, 20, -100, None)
+SEAMS = (-60, 55, -100, 20, -100, None)
 
 # --- 底のくぼみと接地 ---
-WALL = 70                       # くぼみのまわりに残す壁の厚み。くぼみは1〜2段目を貫く
+CAV = (410, -60, 215, 30, 90)   # くぼみの幅、前と後ろの Y、隅の丸み（前、後ろ）。1〜2段目を貫く
 LIFT = 3                        # 四隅の間を床から浮かせる量
+LIFT_X, LIFT_Y = 220, (-60, 145)  # 浮かせる範囲。前後の辺の幅と、左右の辺の Y
 GRIP_W, GRIP_H = 140, 28        # 左右の手掛けの幅と高さ
+GRIP_Y = 50                     # 手掛けの中心の Y。重心の近くに置く
 GRIP_R = 24                     # 手掛けの上の隅の丸み。割れの起点にならないよう大きくする
 GRIP_EDGE = 4                   # 手掛けの外側と、くぼみ側の縁の面取り
 
 # --- 位置決めの木ダボ 直径12x40。穴は両側とも深さ22 ---
 DOWEL_D, DOWEL_H = 12, 22
-LOW, MID = ((325, -160), (325, 75)), ((285, -160), (285, 75))
-DOWELS = (LOW, LOW, LOW, MID, ((200, 180),))  # 下の境目から順に。X は左右対称
+DOWELS = tuple(((x, -160), (x, 75)) for x in (250, 255, 300, 285)) + (((200, 180),),)  # 下の境目から順に。X は左右対称
 
 
 def rounded(w, d, r_front, r_back):
     f = Rectangle(w, d)
     f = fillet([v for v in f.vertices() if v.Y > 0], r_back)
     return fillet([v for v in f.vertices() if v.Y < 1 - d / 2], r_front)
+
+
+def bowl(z0, z1):
+    """外側の立体。H_BOWL より下は、床へ向かってすぼまる一続きの曲面。"""
+    def ring(z):
+        t = max(0, 1 - z / H_BOWL) ** 2.5
+        w, y0, y1 = W - 2 * TAPER_X * t, -D / 2 + TAPER_F * t, D / 2 - TAPER_B * t
+        return Pos(0, (y0 + y1) / 2, z) * rounded(w, y1 - y0, R_FRONT * w / W, R_BACK * w / W)
+    low = loft([ring(H_BOWL * i / 7) for i in range(8)])
+    s = low + Pos(0, 0, H_BOWL) * extrude(rounded(W, D, R_FRONT, R_BACK), N * T - H_BOWL) if z1 > H_BOWL else low
+    return s & Pos(0, 0, (z0 + z1) / 2) * Box(2 * W, 2 * D, z1 - z0)
 
 
 def section(z):
@@ -91,43 +105,49 @@ def level(s, z):
     return [e for e in s.edges() if abs(e.bounding_box().min.Z - z) < .01 and abs(e.bounding_box().max.Z - z) < .01]
 
 
+def upper(s):
+    """斜めに削った上面。"""
+    return max(s.faces(), key=lambda f: f.normal_at(f.center()).Z * (f.center().Z > 4 * T) * f.area)
+
+
+def sharp(s, e):
+    """縁の両側の面が、角をなしているか。"""
+    p = e.center()
+    a, b = sorted(s.faces(), key=lambda f: f.distance_to(p))[:2]
+    return a.normal_at(p).dot(b.normal_at(p)) < .9
+
+
 def bottom_layer(i):
     """1〜2段目。まわりの壁だけを残した枠。"""
-    s = extrude(rounded(W, D, R_FRONT, R_BACK), T)
+    s = outer = bowl(i * T, (i + 1) * T)
+    w, y0, y1, r_front, r_back = CAV
+    s -= Pos(0, (y0 + y1) / 2, 0) * extrude(rounded(w, y1 - y0, r_front, r_back), 2 * T)
     if i == 0:
-        s = fillet(level(s, 0), FOOT_EDGE)
-    s -= extrude(rounded(W - 2 * WALL, D - 2 * WALL, 30, R_BACK - WALL), T)
-    if i == 0:
-        # 四隅だけを床に着ける。前、後ろ、左右の辺の順に、間を浮かせる
-        s -= Pos(0, -D / 4, 0) * Box(360, D / 2, 2 * LIFT)
-        s -= Pos(0, D / 4, 0) * Box(240, D / 2, 2 * LIFT)
-        s -= Pos(0, -35, 0) * Box(2 * W, 230, 2 * LIFT)
-        for k in (-1, 1):
-            outer, inner = (Plane.YZ.offset(k * x) for x in (W / 2, W / 2 - WALL))
-            grip = Rectangle(GRIP_W, 2 * GRIP_H)
-            grip = fillet(grip.vertices(), GRIP_R)
-            wide = Rectangle(GRIP_W + 2 * GRIP_EDGE, 2 * (GRIP_H + GRIP_EDGE))
-            wide = fillet(wide.vertices(), GRIP_R + GRIP_EDGE)
-            s -= extrude(outer * grip, -k * (WALL + 10))
-            s -= extrude(outer * wide, -k * GRIP_EDGE, taper=45)    # 外側の縁の面取り
-            s -= extrude(inner * wide, k * GRIP_EDGE, taper=45)     # くぼみ側の縁の面取り
+        # 左右の手掛け。縁は、外側もくぼみ側も面取りする
+        grip = fillet(Rectangle(GRIP_W, 2 * GRIP_H).vertices(), GRIP_R)
+        s = (s - extrude(Plane.YZ * Pos(GRIP_Y, 0) * grip, W, both=True)).solid()
+        s = s.chamfer(GRIP_EDGE, None, [e for e in s.edges() if abs(e.center().X) > 150 and e.bounding_box().size.X < 25
+                                        and abs(e.center().Y - GRIP_Y) < GRIP_W / 2 + 1 and .1 < e.center().Z < GRIP_H + 1])
+        # 床際の外側の縁を丸め、四隅だけを床に着ける。前後の辺、左右の辺の順に、間を浮かせる
+        s &= fillet(level(outer, 0), FOOT_EDGE).solid()
+        s -= Box(LIFT_X, 2 * D, 2 * LIFT)
+        s -= Pos(0, sum(LIFT_Y) / 2, 0) * Box(2 * W, LIFT_Y[1] - LIFT_Y[0], 2 * LIFT)
     return s
 
 
 def layers():
     """段ごとの形（矧ぎ合わせた状態）。下から順。"""
     c = hollow()
-    out = [Pos(0, 0, i * T) * bottom_layer(i) for i in (0, 1)]
+    out = [bottom_layer(i) for i in (0, 1)]
 
-    seat = Pos(0, 0, 2 * T) * extrude(rounded(W, D, R_FRONT, R_BACK), T) - c
-    lip = [e for e in seat.edges() if abs(e.center().Y + D / 2) < 1 and e.center().Z > 200 and e.length > 250]
-    out.append(fillet(lip, SEAT_EDGE))
-
-    # 4〜6段目は、1つの塊として上面を削り、縁を丸めてから、段に分ける
-    body = (Pos(0, 0, 3 * T) * extrude(rounded(W, D, R_FRONT, R_BACK), 3 * T) - c - above()).solid()
-    top = max(body.faces(), key=lambda f: f.normal_at(f.center()).Z * (f.center().Z > 4 * T) * f.area)
-    body = fillet(top.edges(), RIM)
-    out += [body & Pos(0, 0, (i + .5) * T) * Box(2 * W, 2 * D, T) for i in (3, 4, 5)]
+    # 3〜6段目は、1つの塊としてえぐりと上面を削り、縁を丸めてから、段に分ける
+    body = (bowl(2 * T, N * T) - c - above()).solid()
+    rim = upper(body).edges()
+    front = [e for e in body.edges() if e.center().Y < -225 and 210 < e.center().Z < 350
+             and all((e.center() - r.center()).length > .01 for r in rim) and sharp(body, e)]
+    body = body.fillet(FRONT_EDGE, front)       # 座面の前の縁から、肘の先端の内側まで
+    body = body.fillet(RIM, upper(body).edges())
+    out += [body & Pos(0, 0, (i + .5) * T) * Box(2 * W, 2 * D, T) for i in range(2, N)]
 
     for i in range(N - 1):      # 段と段の間のダボ穴
         for x, y in DOWELS[i]:
