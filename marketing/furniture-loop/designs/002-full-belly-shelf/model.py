@@ -3,7 +3,7 @@ from build123d import (Align, Axis, Box, Cylinder, Plane, Pos, RectangleRounded,
 
 # --- 変えどころ ---
 W = 800                           # 全幅
-SHELVES = ((190, 150), (615, 120), (1010, 90))   # 下の段から（上面の高さ, 中央の厚み）
+SHELVES = ((240, 200), (665, 120), (1030, 60))   # 下の段から（上面の高さ, 中央の厚み）
 END_T = 28                        # 棚板の端の厚み（全段共通）
 SIDE_D = 330                      # 側板の奥行
 SIDE_T = 45                       # 側板の厚み
