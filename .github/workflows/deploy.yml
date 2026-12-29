@@ -4,11 +4,15 @@ name: Deploy to production
 # 順番は必ず
 #   1. Supabase の migration（新しいテーブル・列を先に作る）
 #   2. Cloudflare Pages（そのテーブル・列を使うコード）
-#   3. GAS（scripts/gas が変わったときだけ）
+#   3. GAS（website/scripts/gas が変わったときだけ）
 # environment「production」に承認者を設定しておくと、人が承認するまで始まらない。
 on:
   push:
     branches: [main]
+    # marketing/ や docs/ だけの変更では本番に出さない
+    paths:
+      - website/**
+      - .github/workflows/deploy.yml
   workflow_dispatch:
     inputs:
       deploy_gas:
@@ -42,6 +46,7 @@ jobs:
           version: latest
 
       - name: Apply migrations to production
+        working-directory: website
         run: |
           if [[ -z "$PROD_DB_URL" ]]; then
             echo "::warning::PROD_DB_URL が未設定なので migration はスキップ（手動で supabase db push してください）"
@@ -60,9 +65,11 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
+        working-directory: website
         run: yarn install --immutable
 
       - name: Build
+        working-directory: website
         run: yarn build
         env:
           # ビルド時に import.meta.env で読まれる公開可キーのみ。
@@ -80,10 +87,11 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: website
           command: pages deploy dist --project-name zaimoku-center --branch main
 
       # ---------- 3. GAS ----------
-      - name: Did scripts/gas change?
+      - name: Did website/scripts/gas change?
         id: gas
         env:
           BEFORE: ${{ github.event.before }}
@@ -98,7 +106,7 @@ jobs:
           fi
           if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] \
              && git cat-file -e "$BEFORE" 2>/dev/null \
-             && git diff --quiet "$BEFORE" HEAD -- scripts/gas; then
+             && git diff --quiet "$BEFORE" HEAD -- website/scripts/gas; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -110,7 +118,7 @@ jobs:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID }}
           DEPLOYMENT_ID: ${{ vars.GAS_DEPLOYMENT_ID }}
-        run: bash scripts/gas/deploy.sh "Deploy ${GITHUB_SHA::7}"
+        run: bash website/scripts/gas/deploy.sh "Deploy ${GITHUB_SHA::7}"
 
       # ---------- 通知 ----------
       - name: Notify Discord

@@ -78,6 +78,7 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
+        working-directory: website
         run: yarn install --immutable
 
       - name: Install psql
@@ -104,7 +105,7 @@ jobs:
           track_progress: true
           claude_args: >-
             --max-turns 80
-            --allowedTools "Bash(yarn install:*),Bash(yarn check),Bash(yarn build),Bash(psql:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(find:*)"
+            --allowedTools "Bash(cd website),Bash(yarn install:*),Bash(yarn check),Bash(yarn build),Bash(psql:*),Bash(git:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(find:*)"
 
       # ---- Discord への結果通知 ----
       - name: Collect result

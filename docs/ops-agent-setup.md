@@ -91,7 +91,7 @@ PR のブランチでワークフローを書き換えても、鍵に届かな�
 ### 2. Supabase staging
 
 1. 本番と同じリージョン（東京）で新しいプロジェクトを作る
-2. SQL Editor で `supabase/staging-sync/init-staging.sql` を実行（「ここは staging」の目印。**本番では実行しない**）
+2. SQL Editor で `website/supabase/staging-sync/init-staging.sql` を実行（「ここは staging」の目印。**本番では実行しない**）
 3. Authentication → URL Configuration の Redirect URLs に `https://*.zaimoku-center.pages.dev/**` を追加
 4. Connect → Session pooler の URL（postgres ロール）→ `STAGING_DB_URL`、Project URL → `STAGING_SUPABASE_URL`、
    anon キー → `STAGING_SUPABASE_ANON_KEY`
@@ -99,7 +99,7 @@ PR のブランチでワークフローを書き換えても、鍵に届かな�
 
 ### 3. Supabase 本番
 
-1. `supabase/staging-sync/prod-readonly-role.sql` のパスワードを書き換えて、本番の SQL Editor で実行
+1. `website/supabase/staging-sync/prod-readonly-role.sql` のパスワードを書き換えて、本番の SQL Editor で実行
    （同期専用の読み取り専用ロール。書き込みは DB 側で拒否される）
 2. Session pooler の URL をこのロールで作る → `staging-sync` の `PROD_READONLY_DB_URL`
 3. postgres ロールの Session pooler URL → `production` の `PROD_DB_URL`（merge 後の migration 用）
@@ -124,7 +124,7 @@ Pages → zaimoku-center → Settings → Variables and secrets で **Preview** 
    - これは Google アカウントの Apps Script を操作できる強い権限。できれば GAS 専用の Google アカウントで
 2. Apps Script のプロジェクトの設定 → スクリプト ID → `GAS_SCRIPT_ID`
 3. デプロイ → デプロイを管理 → ウェブアプリのデプロイ ID → `GAS_DEPLOYMENT_ID`
-4. **最初の CI 実行の前に**、Apps Script 側のコードがリポジトリの `scripts/gas/cart-request.gs` と同じか確認する
+4. **最初の CI 実行の前に**、Apps Script 側のコードがリポジトリの `website/scripts/gas/cart-request.gs` と同じか確認する
    （CI は Apps Script 側のファイルをリポジトリの内容で置き換える）
 5. 動作確認したいときは Actions → Deploy to production → Run workflow で「GAS も更新する」にチェック
 

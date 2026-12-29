@@ -1,0 +1,14 @@
+# 材料と加工の条件。null は「未設定なので判定しない」。
+panel:                         # 巾接ぎ材1枚から取れる範囲（仕上がり寸法で判定）
+  max_length_mm: 2000
+  max_width_mm: 400
+  min_width_mm: 30             # 巾接ぎ材の最小幅。これより細い部材は挽き割りとして扱う
+  max_thickness_mm: 99         # 100mm未満
+min_thickness_mm: 15           # 仮の値。これより薄い部材は作らない
+allowance_mm: [30, 10, 4]      # 仮の値。材料費の概算に足す長さ・幅・厚みの加工代
+cnc_max_mm: null               # 例 [1200, 900, 60]。CNCで一度に削れる長さ・幅・厚み
+max_material_yen: null
+max_mass_kg: null
+# 設計の基準（仮の値）
+deflection_ratio: 300          # たわみは支点間距離の 1/300 まで
+min_tip_angle_deg: 10          # この角度まで傾けても倒れないこと

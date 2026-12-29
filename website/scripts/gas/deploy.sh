@@ -2,7 +2,7 @@
 # ============================================================
 # GAS（Apps Script）を CI から更新する（.github/workflows/deploy.yml から呼ばれる）
 #
-#   1. clasp で scripts/gas のコードを Apps Script プロジェクトに push
+#   1. clasp で website/scripts/gas のコードを Apps Script プロジェクトに push
 #   2. 既存のウェブアプリのデプロイを新しいバージョンに差し替え（URL は変わらない）
 #
 # 必要な環境変数:

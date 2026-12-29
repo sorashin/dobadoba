@@ -1,0 +1,16 @@
+# dobadoba.jp の掲載樹種（2026-12-29時点）。枝付きのシラカバ幼立木は板ではないので除外。
+# yen_per_m3 は掲載の寸法と価格から逆算した値。複数あるときは高いほう。巾接ぎの加工費は含まない。
+# density（g/cm3）、E（ヤング係数 GPa）、colors は一般的な傾向から置いた概算。実測値ではない。
+ウワミズザクラ: {yen_per_m3: 150000, density: 0.65, E: 7, colors: ["#b98a62", "#8a5a3c"]}
+ヒノキ:         {yen_per_m3: 150000, density: 0.44, E: 7, colors: ["#e6c9a0", "#cf9f70"]}
+エドヒガンザクラ: {yen_per_m3: 150000, density: 0.62, E: 7, colors: ["#c08d66", "#935f42"]}
+クリ:           {yen_per_m3: 150000, density: 0.60, E: 7, colors: ["#c39a6b", "#8c6238"]}
+柿:             {yen_per_m3: 150000, density: 0.70, E: 7, colors: ["#d0b292", "#8d7059"]}
+ケヤキ:         {yen_per_m3: 150000, density: 0.69, E: 7, colors: ["#c78b55", "#8d5427"]}
+サクラ:         {yen_per_m3: 150000, density: 0.62, E: 7, colors: ["#bd8860", "#91593b"]}
+ハンノキ:       {yen_per_m3: 200000, density: 0.55, E: 7, colors: ["#cf9f77", "#a86f4a"]}
+クルミ:         {yen_per_m3: 150000, density: 0.53, E: 7, colors: ["#a17a58", "#6b4a33"]}
+キハダ:         {yen_per_m3: 200000, density: 0.49, E: 7, colors: ["#c5a35c", "#8f7034"]}
+ヤナギ:         {yen_per_m3: 200000, density: 0.45, E: 5, colors: ["#d9c1a3", "#b08c69"]}
+オニグルミ:     {yen_per_m3: 200000, density: 0.53, E: 7, colors: ["#9d7450", "#64442e"]}
+シラカバ:       {yen_per_m3: 180000, density: 0.60, E: 7, colors: ["#ead7b8", "#cfae84"]}

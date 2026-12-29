@@ -1,0 +1,11 @@
+{
+  "title": "動作確認用のベンチ",
+  "concept": "",
+  "joints": "",
+  "parts": {
+    "seat":  {"species": "柿", "size_mm": [1000, 280, 26], "span_mm": 760, "load_kg": 100},
+    "leg_l": {"species": "柿", "size_mm": [402, 260, 26]},
+    "leg_r": {"species": "柿", "size_mm": [402, 260, 26]},
+    "rail":  {"species": "柿", "size_mm": [734, 90, 26]}
+  }
+}

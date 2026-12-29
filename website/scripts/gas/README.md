@@ -70,8 +70,8 @@ GAS Web App（doPost）
 ## コードを更新したとき
 
 `cart-request.gs` を変更して main に merge すると、`.github/workflows/deploy.yml` が
-`scripts/gas/deploy.sh`（clasp）で Apps Script に push し、**既存のウェブアプリのデプロイを新しいバージョンに差し替える**
-（デプロイ ID が同じなので URL は変わらない）。`scripts/gas/` が変わったときだけ動く。
+`website/scripts/gas/deploy.sh`（clasp）で Apps Script に push し、**既存のウェブアプリのデプロイを新しいバージョンに差し替える**
+（デプロイ ID が同じなので URL は変わらない）。`website/scripts/gas/` が変わったときだけ動く。
 
 CI の設定（`CLASPRC_JSON` / `GAS_SCRIPT_ID` / `GAS_DEPLOYMENT_ID`）は
 [docs/ops-agent-setup.md](../../docs/ops-agent-setup.md) の「5. GAS（clasp）」を参照。
