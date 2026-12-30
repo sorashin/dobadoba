@@ -1,0 +1,18 @@
+{
+  "title": "立ち枝の玄関ベンチ",
+  "concept": "床から伸びた2本の脚が、座面の横を通り越し、細くなって肘木を受ける。脚は足先から肘木まで途切れない1本の弓なりで、桁を受ける所だけが太い。座板は肘側でなめらかに細くなり、2本の脚の間を通る。靴を履き、肘木に手をついて立つためのベンチ。",
+  "joints": "【受け方】長い桁は、脚のふくらみへ11mm沈め、その先のほぞ（厚み14、深さ28mm、高さは肘側46、反対側40mm）で脚に差す。横木は、桁のほぞより下に高さをずらし、8mm沈めて、ほぞ（厚み14、高さ44、深さ24mm）で差す。脚の中でほぞどうしは当たらない。肘木は、脚の上端の丸ほぞ（直径22、深さ20mm）に、裏の止め穴をかぶせる。座板は2本の桁の上に載る。【組み立て順】1. 前と後ろで、長い脚、桁、短い脚を1枚の枠に接着する。2. 2つの枠を横木2本でつなぐ。3. 肘木をかぶせて接着する。4. 座板を反対側から肘木の下へ水平に差し入れ、桁の下からねじ6本で留める。座板は接着しない。【伸び縮み】座板の繊維は長さ方向。奥行方向の伸び縮みは、桁のねじ穴を奥行方向の長穴（前後に1.5mmずつ）にして逃がす。座板と長い脚の間は約3mm空ける。",
+  "parts": {
+    "leg_long_f": {"species": "クリ", "size_mm": [680, 110, 42], "cnc": true, "angled": true, "grain": "z"},
+    "leg_long_b": {"species": "クリ", "size_mm": [680, 110, 42], "cnc": true, "angled": true, "grain": "z"},
+    "leg_short_f": {"species": "クリ", "size_mm": [420, 100, 42], "cnc": true, "angled": true, "grain": "z"},
+    "leg_short_b": {"species": "クリ", "size_mm": [420, 100, 42], "cnc": true, "angled": true, "grain": "z"},
+    "rail_f": {"species": "クリ", "size_mm": [765, 42, 90], "cnc": true, "angled": true, "grain": "x", "span_mm": 696, "load_kg": 100},
+    "rail_b": {"species": "クリ", "size_mm": [765, 42, 90], "cnc": true, "angled": true, "grain": "x", "span_mm": 696, "load_kg": 100},
+    "cross_arm": {"species": "クリ", "size_mm": [320, 74, 30], "cnc": true, "angled": true, "grain": "y"},
+    "cross_end": {"species": "クリ", "size_mm": [320, 74, 30], "cnc": true, "angled": true, "grain": "y"},
+    "cleat": {"species": "クリ", "size_mm": [290, 30, 22], "cnc": true, "angled": true, "grain": "y"},
+    "seat": {"species": "クリ", "size_mm": [900, 390, 26], "cnc": true, "grain": "x", "span_mm": 285, "load_kg": 100},
+    "arm": {"species": "クリ", "size_mm": [315, 50, 44], "cnc": true, "angled": true, "grain": "y", "span_mm": 236, "load_kg": 80}
+  }
+}

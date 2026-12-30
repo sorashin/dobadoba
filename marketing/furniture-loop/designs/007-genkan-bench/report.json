@@ -1,0 +1,19 @@
+{
+  "pass": false,
+  "fails": [
+    "干渉: rail_f と cleat（115mm3）",
+    "干渉: rail_b と cleat（115mm3）"
+  ],
+  "notes": [
+    "rail_f: たわみ 0.24mm / 許容 2.32mm",
+    "rail_b: たわみ 0.24mm / 許容 2.32mm",
+    "seat: たわみ 0.07mm / 許容 0.95mm",
+    "arm: たわみ 0.05mm / 許容 0.79mm"
+  ],
+  "tip_angle_deg": 26.3,
+  "mass_kg": 6.9,
+  "material_yen": 5197,
+  "wood_m3": {
+    "クリ": 0.0347
+  }
+}
