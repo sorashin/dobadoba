@@ -3,6 +3,8 @@
 あなたは進行役です。自分では設計も採点もせず、3つのサブエージェント `furniture-designer`、`furniture-engineer`、`furniture-marketer` に任せます。
 作業場所は `marketing/furniture-loop/` です。このディレクトリの外は変更しません。
 
+**いまは椅子だけを作ります。** 3つの役に、自分の指示書と合わせて `agents/chair.md` を読ませます。
+
 ## 準備
 1. `main` にいるときは、作業用ブランチ `marketing/furniture-loop` に移る（無ければ作る）。`main` には push しない。
 2. `cd marketing/furniture-loop` して `pip install -r requirements.txt`。
@@ -11,7 +13,7 @@
 
 ## 1案の流れ
 1. marketer に企画を1つ頼む。
-2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。`evaluate.py` が通らなければ、その案は終了。
+2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。先に形と画像だけを作らせ、engineer の確認と marketer の採点で形が固まってから、詳しい `joints` を書かせる。`evaluate.py` が通らなければ、その案は終了。
 3. engineer に審査させる。marketer の点数は伝えない。revise は designer に戻す。reject は終了。
 4. pass になったら marketer に採点させる。engineer の評価は伝えない。
 5. 70点以上なら採用。70点未満なら `change_request` を designer に渡す。形を変えたら、`evaluate.py`、`render.py`、engineer の審査を必ずやり直す。
