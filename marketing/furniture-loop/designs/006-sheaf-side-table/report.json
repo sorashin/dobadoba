@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "stem_a: たわみ 0.07mm / 許容 1.22mm",
+    "stem_b: たわみ 0.07mm / 許容 1.22mm",
+    "stem_c: たわみ 0.07mm / 許容 1.22mm",
+    "top: たわみ 0.04mm / 許容 0.97mm"
+  ],
+  "tip_angle_deg": 25.5,
+  "mass_kg": 1.9,
+  "material_yen": 2067,
+  "wood_m3": {
+    "サクラ": 0.0139
+  }
+}
