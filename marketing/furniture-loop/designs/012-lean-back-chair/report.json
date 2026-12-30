@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "rail_r: たわみ 0.03mm / 許容 0.89mm",
+    "rail_l: たわみ 0.03mm / 許容 0.89mm",
+    "seat: たわみ 0.06mm / 許容 1.19mm",
+    "back: たわみ 0.01mm / 許容 1.23mm"
+  ],
+  "tip_angle_deg": 36.3,
+  "mass_kg": 4.4,
+  "material_yen": 5939,
+  "wood_m3": {
+    "オニグルミ": 0.0295
+  }
+}
