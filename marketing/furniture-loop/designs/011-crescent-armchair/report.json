@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "crest: たわみ 0.04mm / 許容 1.20mm",
+    "rail_side_r: たわみ 0.13mm / 許容 1.03mm",
+    "rail_side_l: たわみ 0.13mm / 許容 1.03mm",
+    "rail_front: たわみ 1.20mm / 許容 1.53mm",
+    "rail_back: たわみ 0.34mm / 許容 1.17mm",
+    "seat: たわみ 0.18mm / 許容 1.43mm"
+  ],
+  "tip_angle_deg": 29.5,
+  "mass_kg": 6.4,
+  "material_yen": 6521,
+  "wood_m3": {
+    "ウワミズザクラ": 0.0435
+  }
+}

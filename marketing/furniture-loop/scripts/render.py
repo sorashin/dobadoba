@@ -1,13 +1,15 @@
-"""python scripts/render.py designs/<id> [--final]  -> render_main.png, render_front.png
-先に evaluate.py を実行しておくこと。--final は投稿用の画質（1080x1350）。"""
+"""python scripts/render.py designs/<id> [--final] [--back]  -> render_main.png, render_front.png
+先に evaluate.py を実行しておくこと。--final は投稿用の画質（1080x1350）。
+--back を付けると、斜め後ろからの render_back.png も作る。"""
 import json, sys
 from pathlib import Path
 import bpy, yaml
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent
 d = Path(sys.argv[1]).resolve()
 final = "--final" in sys.argv
+back = "--back" in sys.argv
 info = json.loads((d / "design.json").read_text(encoding="utf-8"))["parts"]
 species = yaml.safe_load(open(ROOT / "config/species.yaml", encoding="utf-8"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -23,8 +25,9 @@ def material(name, base, rough=.9):
     b.inputs["Base Color"].default_value = base; b.inputs["Roughness"].default_value = rough
     return m, b
 
-def wood(name, colors, grain, width, seed):
-    """grain 方向に伸びた木目。width 方向に約90mmごとに色が変わり、巾接ぎの継ぎ目に見える。"""
+def wood(name, colors, grain, width, seed, direction=None):
+    """grain 方向に伸びた木目。width 方向に約90mmごとに色が変わり、巾接ぎの継ぎ目に見える。
+    direction を渡すと、木目を軸ではなくその向きに合わせる。"""
     m, bsdf = material(name, (1, 1, 1, 1), .55)
     t = m.node_tree; N, link = t.nodes.new, t.links.new
     def math_(op, a, b=0.0):
@@ -33,7 +36,15 @@ def wood(name, colors, grain, width, seed):
             if isinstance(v, (int, float)): s.default_value = v
             else: link(v, s)
         return n.outputs[0]
-    sep = N("ShaderNodeSeparateXYZ"); link(N("ShaderNodeTexCoord").outputs["Object"], sep.inputs[0])
+    sep = N("ShaderNodeSeparateXYZ"); co = N("ShaderNodeTexCoord").outputs["Object"]
+    if direction is None: link(co, sep.inputs[0])
+    else:
+        axis = Vector([float(k == grain) for k in range(3)])
+        rot = Vector(direction).normalized().rotation_difference(axis).to_matrix()
+        c = N("ShaderNodeCombineXYZ"); link(c.outputs[0], sep.inputs[0])
+        for k in range(3):   # 木目の向きが grain の軸に重なるように、座標を回す
+            dot = N("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
+            link(co, dot.inputs[0]); dot.inputs[1].default_value = rot[k]; link(dot.outputs["Value"], c.inputs[k])
     thick = ({0, 1, 2} - {grain, width}).pop()
     g, w, h = (sep.outputs[i] for i in (grain, width, thick))
     strip = math_("FLOOR", math_("DIVIDE", math_("ADD", w, 5.013), .09))
@@ -66,10 +77,11 @@ for i, (n, p) in enumerate(info.items()):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)  # 座標をメートルに
     size = [max(v.co[k] for v in o.data.vertices) - min(v.co[k] for v in o.data.vertices) for k in range(3)]
     L, W, _ = (x / 1000 for x in p["size_mm"])
-    # 木目の向き。斜めの部材は design.json の "grain": "x" などで指定できる
+    # 木目の向き。斜めの部材は design.json の "grain": "x" などで指定できる。
+    # 軸からずれるときは "grain_dir": [x, y, z] で実際の木取りの向きを足す（描画にだけ使う）
     grain = "xyz".index(p["grain"]) if "grain" in p else min(range(3), key=lambda k: abs(size[k] - L))
     width = min((k for k in range(3) if k != grain), key=lambda k: abs(size[k] - W))
-    o.data.materials.append(wood(n, species[p["species"]]["colors"], grain, width, i + 1))
+    o.data.materials.append(wood(n, species[p["species"]]["colors"], grain, width, i + 1, p.get("grain_dir")))
     b = o.modifiers.new("edge", "BEVEL"); b.width = .0015; b.segments = 2; b.limit_method = "ANGLE"
     pts += [o.matrix_world @ v.co for v in o.data.vertices]
 lo = Vector(min(p[k] for p in pts) for k in range(3)); hi = Vector(max(p[k] for p in pts) for k in range(3))
@@ -79,9 +91,10 @@ mid, R = (lo + hi) / 2, (hi - lo).length
 floor, _ = material("floor", rgb("#cfc8bc")); wall, _ = material("wall", rgb("#e4dfd5"))
 bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, lo.z)); bpy.context.object.data.materials.append(floor)
 bpy.ops.mesh.primitive_plane_add(size=60, location=(0, hi.y + .45 * R, 0), rotation=(1.5708, 0, 0)); bpy.context.object.data.materials.append(wall)
+backdrop = [bpy.context.object]
 # 左の窓からの光と、弱い環境光
 bpy.ops.object.light_add(type="AREA", location=mid + Vector((-1.5, -1.1, 1.5)) * R)
-l = bpy.context.object; l.data.size = 1.0 * R; l.data.energy = 95 * R * R; l.data.color = (1, .95, .88)
+l = bpy.context.object; backdrop.append(l); l.data.size = 1.0 * R; l.data.energy = 95 * R * R; l.data.color = (1, .95, .88)
 l.rotation_euler = (mid - l.location).to_track_quat("-Z", "Y").to_euler()
 sc.world = bpy.data.worlds.new("w"); sc.world.use_nodes = True
 sc.world.node_tree.nodes["Background"].inputs[0].default_value = (.8, .87, 1, 1)
@@ -93,7 +106,13 @@ sc.render.resolution_x, sc.render.resolution_y = (1080, 1350) if final else (720
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 60
-for name, v in {"main": (.75, -1.3, .55), "front": (0, -1, .1)}.items():
+views = {"main": (.75, -1.3, .55), "front": (0, -1, .1)}
+if back: views["back"] = (.95, 1.2, .5)
+for name, v in views.items():
+    if name == "back":   # 壁と光を家具のまわりで半回転させ、前からと同じ写り方にする
+        bpy.context.view_layer.update()
+        turn = Matrix.Translation(mid) @ Matrix.Rotation(3.14159265, 4, "Z") @ Matrix.Translation(-mid)
+        for o in backdrop: o.matrix_world = turn @ o.matrix_world
     v = Vector(v).normalized()
     cam.rotation_euler = (-v).to_track_quat("-Z", "Y").to_euler(); bpy.context.view_layer.update()
     loc, _ = cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), [c for p in pts for c in p])
