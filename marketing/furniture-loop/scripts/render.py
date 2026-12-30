@@ -25,9 +25,10 @@ def material(name, base, rough=.9):
     b.inputs["Base Color"].default_value = base; b.inputs["Roughness"].default_value = rough
     return m, b
 
-def wood(name, colors, grain, width, seed, direction=None):
+def wood(name, colors, grain, width, seed, direction=None, joint=None):
     """grain 方向に伸びた木目。width 方向に約90mmごとに色が変わり、巾接ぎの継ぎ目に見える。
-    direction を渡すと、木目を軸ではなくその向きに合わせる。"""
+    direction を渡すと、木目を軸ではなくその向きに合わせる。
+    joint を渡すと、90mmごとではなく、指定した面の位置だけで色が変わる。"""
     m, bsdf = material(name, (1, 1, 1, 1), .55)
     t = m.node_tree; N, link = t.nodes.new, t.links.new
     def math_(op, a, b=0.0):
@@ -48,6 +49,11 @@ def wood(name, colors, grain, width, seed, direction=None):
     thick = ({0, 1, 2} - {grain, width}).pop()
     g, w, h = (sep.outputs[i] for i in (grain, width, thick))
     strip = math_("FLOOR", math_("DIVIDE", math_("ADD", w, 5.013), .09))
+    if joint:   # 座標と向きの内積が at（mm）を超えるごとに、次の板になる
+        dot = N("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
+        link(co, dot.inputs[0]); dot.inputs[1].default_value = joint["normal"]
+        strip = 0
+        for a in joint["at"]: strip = math_("ADD", strip, math_("GREATER_THAN", dot.outputs["Value"], a / 1000))
     rnd = N("ShaderNodeTexWhiteNoise"); rnd.noise_dimensions = "1D"
     link(math_("ADD", strip, seed * 17.3), rnd.inputs["W"])
     def noise(sg, sw, detail, dist):
@@ -78,10 +84,11 @@ for i, (n, p) in enumerate(info.items()):
     size = [max(v.co[k] for v in o.data.vertices) - min(v.co[k] for v in o.data.vertices) for k in range(3)]
     L, W, _ = (x / 1000 for x in p["size_mm"])
     # 木目の向き。斜めの部材は design.json の "grain": "x" などで指定できる。
+    # はぎ目の位置を決めた部材は "glue_line": {"normal": [x, y, z], "at": [mm, ...]} を足す（描画にだけ使う）
     # 軸からずれるときは "grain_dir": [x, y, z] で実際の木取りの向きを足す（描画にだけ使う）
     grain = "xyz".index(p["grain"]) if "grain" in p else min(range(3), key=lambda k: abs(size[k] - L))
     width = min((k for k in range(3) if k != grain), key=lambda k: abs(size[k] - W))
-    o.data.materials.append(wood(n, species[p["species"]]["colors"], grain, width, i + 1, p.get("grain_dir")))
+    o.data.materials.append(wood(n, species[p["species"]]["colors"], grain, width, i + 1, p.get("grain_dir"), p.get("glue_line")))
     b = o.modifiers.new("edge", "BEVEL"); b.width = .0015; b.segments = 2; b.limit_method = "ANGLE"
     pts += [o.matrix_world @ v.co for v in o.data.vertices]
 lo = Vector(min(p[k] for p in pts) for k in range(3)); hi = Vector(max(p[k] for p in pts) for k in range(3))

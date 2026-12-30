@@ -1,0 +1,17 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "rail_side_r: たわみ 0.17mm / 許容 1.03mm",
+    "rail_side_l: たわみ 0.17mm / 許容 1.03mm",
+    "rail_front: たわみ 0.30mm / 許容 1.10mm",
+    "rail_back: たわみ 0.09mm / 許容 0.77mm",
+    "seat: たわみ 0.12mm / 許容 1.30mm"
+  ],
+  "tip_angle_deg": 28.2,
+  "mass_kg": 5.4,
+  "material_yen": 5111,
+  "wood_m3": {
+    "クリ": 0.0342
+  }
+}
