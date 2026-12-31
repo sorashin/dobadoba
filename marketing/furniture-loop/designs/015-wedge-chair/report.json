@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "seat: たわみ 0.03mm / 許容 1.44mm",
+    "wedge_rail_r: 幅 24mm は広い材からの挽き割り",
+    "wedge_back_r: 幅 20mm は広い材からの挽き割り",
+    "wedge_rail_l: 幅 24mm は広い材からの挽き割り",
+    "wedge_back_l: 幅 20mm は広い材からの挽き割り"
+  ],
+  "tip_angle_deg": 28.4,
+  "mass_kg": 6.3,
+  "material_yen": 7364,
+  "wood_m3": {
+    "クルミ": 0.0486,
+    "シラカバ": 0.0004
+  }
+}

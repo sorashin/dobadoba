@@ -95,9 +95,11 @@ def wood(name, colors, grain, width, seed, direction=None, joint=None, board=Non
         x = math_("ADD", w, math_("MULTIPLY", math_("SUBTRACT", rnd.outputs["Value"], .5), .06)); y = math_("ADD", h, -.33)   # 髄は板の外
         far = math_("SQRT", math_("ADD", math_("MULTIPLY", x, x), math_("MULTIPLY", y, y)))
         far = math_("ADD", far, math_("MULTIPLY", noise(2, 14, 2, 0), .006))
+        sway = N("ShaderNodeTexNoise"); sway.noise_dimensions = "1D"; sway.inputs["Scale"].default_value = 120   # 年輪の幅を不ぞろいにする
+        link(far, sway.inputs["W"]); far = math_("ADD", far, math_("MULTIPLY", sway.outputs[0], .003))
         ring = math_("POWER", math_("FRACT", math_("MULTIPLY", far, 330)), 3)        # 年輪の幅は約3mm
         grit = noise(6, 1500, 2, 0)
-        tone = N("ShaderNodeValToRGB"); link(math_("ADD", math_("MULTIPLY", ring, .55), math_("MULTIPLY", grit, .5)), tone.inputs[0])
+        tone = N("ShaderNodeValToRGB"); link(math_("ADD", math_("MULTIPLY", ring, .3), math_("MULTIPLY", grit, .5)), tone.inputs[0])
         a = tone.color_ramp.elements; dark, light = rgb(colors[0]), rgb(colors[1])
         if sum(dark) > sum(light): dark, light = light, dark
         a[0].position, a[0].color = .15, tuple(.45 * p + .4 * q for p, q in zip(dark, light))[:3] + (1,)
