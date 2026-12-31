@@ -20,6 +20,7 @@ HALF_IN = 216                                         # 座の高さ420での、
 LEAN = ((0, 2.5), (420, 5), (720, 6.5))               # 内への傾き（高さ, 度）
 THICK = ((0, 24), (40, 24.5), (120, 27.5), (245, 34), (298, 37), (425, 37), (520, 33), (590, 32.3), (670, 32.3), (720, 26))
 ROUND, ROUND_THIN = 10.5, 9                           # 縁の丸み（内の面、外の面の薄くした所）
+ROUND_BACK = ((545, 10.5), (600, 6), (672, 6), (700, 10.5))      # 背柱の内の面の丸み（高さ, 半径）。背のほぞ穴の口の壁を残すために、穴のまわりだけ小さくする
 # --- 側板（横から見た線） ---
 FRONT = ((4, 0), (17, 110), (28.5, 230), (36, 330), (39.5, 380))
 REAR = ((397, 0), (389.5, 110), (386.5, 235), (391.5, 378), (404, 520), (429, 645), (435.5, 676))
@@ -245,7 +246,7 @@ def side_r():
         h = np.where(x <= m, hc - np.sqrt(np.maximum(R * R - (R - np.minimum(x, R)) ** 2, 0)), fall(x))
         L = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(h)))]; i = np.linspace(0, L[-1], 21); x, h = np.interp(i, L, x), np.interp(i, L, h); h[-1] = 0; x[0] = 0
         B.append(at(x, np.array([float(xout(c)) for c in z + n[1] * x]) - h))
-        g = np.linspace(0, np.pi / 2, 9); x, h = ROUND * (1 - np.cos(g)), ROUND * (1 - np.sin(g)); A.append(at(x, np.array([float(xin(c)) for c in z + n[1] * x]) + h))
+        g = np.linspace(0, np.pi / 2, 9); q = float(_pch(ROUND_BACK)(np.clip(z, 545, 700))); x, h = q * (1 - np.cos(g)), q * (1 - np.sin(g)); A.append(at(x, np.array([float(xin(c)) for c in z + n[1] * x]) + h))
     A, B = np.array(A), np.array(B); C = np.stack([A[:, 0], B[:, 0]], 1); cuts = np.linspace(0, len(p), 13).round().astype(int)
     a, b, c = skin(A, u, 3, cuts), skin(B, u, 3, cuts), skin(C, u, 1, cuts)
     body = solid(a + b + c + [cap(xin, a), cap(xout, b)])
