@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
 
-INK, GRAY = (52, 46, 40), (120, 111, 101)
+INK, GRAY = (52, 46, 40), (98, 89, 80)
 
 def font(px, bold=False):
     w = "W6" if bold else "W3"
@@ -96,10 +96,10 @@ def sheet(d, design, bom, objs, cam, draft=False):
     if lost: raise SystemExit(f"bom.json の items に無い部材: {sorted(lost)}")
     step = 40; table = 60 + step * (len(rows) + 1); path = d / "render_bom.png"
     shoot(cam, bom.get("view", (.75, -1.3, .55)), corners(objs.values()), path, 1.34, (table - 160) / 2 / H)
-    marks = []
+    marks, area = [], {}
     for i, (_, m) in enumerate(rows):
         a, c = max((seen(cam, objs[n], W, H) for n in m), key=lambda x: x[1])
-        if a: marks.append((i, a))
+        if a: marks.append((i, a)); area[i] = c * W * H / 28 ** 2   # 見えている広さ（画素）
         else: print(f"注意: {rows[i][0]['name']} は分解図で見えない")
     im = read(path)
     g = head(im, design["title"], [bom["size"], f"材：{species}　仕上げ：{bom['finish']}"])
@@ -122,7 +122,11 @@ def sheet(d, design, bom, objs, cam, draft=False):
                     put.append((i, a, left, bx, y))
             if best is None or cost < best[0]: best = cost, put
     for i, (x, py), left, bx, y in best[1]:
-        g.line([(bx + (20 if left else -20), y), (x, py)], INK, 2); g.ellipse([x - 5, py - 5, x + 5, py + 5], INK)
+        if area[i] < 1500:   # 小さい部材は点で隠さず、線を手前で止める
+            far = ((bx - x) ** 2 + (y - py) ** 2) ** .5; gap = area[i] ** .5 * .7 + 6
+            x, py = x + (bx - x) / far * gap, py + (y - py) / far * gap
+        else: g.ellipse([x - 5, py - 5, x + 5, py + 5], INK)
+        g.line([(bx + (20 if left else -20), y), (x, py)], INK, 2)
         g.ellipse([bx - 20, y - 20, bx + 20, y + 20], (250, 247, 241), INK, 2)
         g.text((bx, y), str(i + 1), INK, font(21, True), "mm")
     top = H - table - 34; f, col = font(20), (56, 100, 420, 520, 770)
@@ -144,4 +148,10 @@ def sheet(d, design, bom, objs, cam, draft=False):
         shoot(cam, j["view"], box, path, 1)
         for n, m in old.items(): objs[n].data = m
         im = read(path); g = head(im, j["title"], j["text"])
+        for a in j.get("arrows", []):   # 差し込む向きの矢印
+            (ax, ay), (qx, qy) = ((q.x * W, (1 - q.y) * H) for q in (world_to_camera_view(sc, cam, Vector(p) / 1000) for p in a[:2]))
+            n = ((qx - ax) ** 2 + (qy - ay) ** 2) ** .5; ux, uy = (qx - ax) / n, (qy - ay) / n
+            g.line([(ax, ay), (qx - ux * 14, qy - uy * 14)], INK, 4)
+            if len(a) > 2: g.text(((ax + qx) / 2, max(ay, qy) + 14), a[2], INK, font(22), "ma")
+            g.polygon([(qx, qy), (qx - ux * 22 - uy * 9, qy - uy * 22 + ux * 9), (qx - ux * 22 + uy * 9, qy - uy * 22 - ux * 9)], INK)
         g.text((56, H - 40), note, GRAY, font(16)); im.save(path)

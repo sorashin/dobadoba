@@ -1,0 +1,21 @@
+{
+  "pass": true,
+  "fails": [],
+  "notes": [
+    "key: 幅 18mm は広い材からの挽き割り",
+    "rail_side_l: たわみ 0.19mm / 許容 1.02mm",
+    "rail_side_r: たわみ 0.19mm / 許容 1.02mm",
+    "rail_front: 幅 26mm は広い材からの挽き割り",
+    "rail_front: たわみ 0.88mm / 許容 2.40mm",
+    "rail_back: 幅 26mm は広い材からの挽き割り",
+    "rail_back: たわみ 0.66mm / 許容 2.40mm",
+    "seat: たわみ 1.65mm / 許容 2.30mm"
+  ],
+  "tip_angle_deg": 30.2,
+  "mass_kg": 10.3,
+  "material_yen": 6601,
+  "wood_m3": {
+    "クリ": 0.0441,
+    "ケヤキ": 0.0
+  }
+}
