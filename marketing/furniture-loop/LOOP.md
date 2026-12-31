@@ -14,10 +14,10 @@
 
 ## 1案の流れ
 1. marketer に企画を1つ頼む。
-2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。先に形と画像だけを作らせ、engineer の確認と marketer の採点で形が固まってから、詳しい `joints` を書かせる。`evaluate.py` が通らなければ、その案は終了。接合部は最初の形からモデルに彫り、`bom.json` も書かせて `render_bom.png` と `render_joint.png` を作らせる。画像はできた時点で依頼主に見せる。
+2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。先に形と画像だけを作らせ、engineer の確認と marketer の採点で形が固まってから、詳しい `joints` を書かせる。`evaluate.py` が通らなければ、その案は終了。続けて `walls.py` でほぞ穴の壁を測らせ、不足があれば審査の前に直させる。接合部は最初の形からモデルに彫り、`bom.json` も書かせて `render_bom.png` と `render_joint.png` を作らせる。画像はできた時点で依頼主に見せる。
 3. engineer に審査させる。marketer の点数は伝えない。revise は designer に戻す。reject は終了。
 4. pass になったら marketer に採点させる。engineer の評価は伝えない。
-5. 70点以上なら採用。70点未満なら `change_request` を designer に渡す。形を変えたら、`evaluate.py`、`render.py`、engineer の審査を必ずやり直す。
+5. 70点以上なら採用。70点未満なら `change_request` を designer に渡す。形を変えたら、`evaluate.py`、`walls.py`、`render.py`、engineer の審査を必ずやり直す。
 6. 形の変更は3回まで。文章だけの直しは数えない。採点が前回より上がらなければ、その案は終了。
 
 意見が割れたら engineer を優先する。見栄えのために安全や加工の条件を緩めない。

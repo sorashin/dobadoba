@@ -36,5 +36,5 @@
 - `joints` に、接合方法、組み立て順、木の伸び縮みの逃がし方を書く。
 
 ## 終わりに
-`python scripts/evaluate.py designs/<id>` を実行し、不合格を自分で直す。通ったら `python scripts/render.py designs/<id>` で画像を作る。
+`python scripts/evaluate.py designs/<id>` を実行し、不合格を自分で直す。通ったら `python scripts/walls.py designs/<id>` でほぞ穴の壁を測り、不足を直す（直せない所は理由と位置を報告する）。その後 `python scripts/render.py designs/<id>` で画像を作る。
 3回直しても通らなければ、理由を添えて返す。合格させるために荷重や支点間距離を甘くしない。
