@@ -4,6 +4,7 @@
 作業場所は `marketing/furniture-loop/` です。このディレクトリの外は変更しません。
 
 **いまは椅子だけを作ります。** 3つの役に、自分の指示書と合わせて `agents/chair.md` を読ませます。
+**接合や部材の嵌まり方をリアルに見せ、施工力を伝えます。** 案ごとに分解図と部材表（BOM）の画像を作ります（`agents/bom.md`）。動画はまだ作りません。
 
 ## 準備
 1. `main` にいるときは、作業用ブランチ `marketing/furniture-loop` に移る（無ければ作る）。`main` には push しない。
@@ -13,7 +14,7 @@
 
 ## 1案の流れ
 1. marketer に企画を1つ頼む。
-2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。先に形と画像だけを作らせ、engineer の確認と marketer の採点で形が固まってから、詳しい `joints` を書かせる。`evaluate.py` が通らなければ、その案は終了。
+2. designer に `designs/<3桁の連番>-<英語名>/` を作らせる。先に形と画像だけを作らせ、engineer の確認と marketer の採点で形が固まってから、詳しい `joints` を書かせる。`evaluate.py` が通らなければ、その案は終了。接合部は最初の形からモデルに彫り、`bom.json` も書かせて `render_bom.png` と `render_joint.png` を作らせる。画像はできた時点で依頼主に見せる。
 3. engineer に審査させる。marketer の点数は伝えない。revise は designer に戻す。reject は終了。
 4. pass になったら marketer に採点させる。engineer の評価は伝えない。
 5. 70点以上なら採用。70点未満なら `change_request` を designer に渡す。形を変えたら、`evaluate.py`、`render.py`、engineer の審査を必ずやり直す。
@@ -22,8 +23,9 @@
 意見が割れたら engineer を優先する。見栄えのために安全や加工の条件を緩めない。
 
 ## 採用したとき
-`python scripts/render.py designs/<id> --final` で投稿用の画像を作り（数分かかるので、コマンドの制限時間は10分にする）、`post.md` に投稿文を書く。
-- 1行目は hook。続けて、材の話、形の理由、加工相談の呼びかけ。
+`python scripts/render.py designs/<id> --final` と `--bom` で投稿用の画像を作り（数分かかるので、コマンドの制限時間は10分にする）、`post.md` に投稿文を書く。
+- 1行目は hook。続けて、材の話、形の理由、接合と組み立ての見どころ、加工相談の呼びかけ。
+- 画像は、完成の姿、接合部の拡大、分解図と部材表の順を基本にする。
 - 「設計案のCGです」と分かる一文を必ず入れる。実物や製作実績のようには書かない。
 - 強度、納期、価格を約束しない。
 

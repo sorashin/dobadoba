@@ -1,3 +1,4 @@
 build123d
 pyyaml
 bpy>=5.1   # 描画用のBlender。約430MB
+pillow      # 部材表の文字入れ
